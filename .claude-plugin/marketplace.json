@@ -1,0 +1,12 @@
+{
+  "name": "tracegram",
+  "description": "Analyse, compare and draw runs of LLM agents with tracegram, a grammar of agent processes.",
+  "owner": { "name": "Sjoerd Vink" },
+  "plugins": [
+    {
+      "name": "tracegram",
+      "source": "./",
+      "description": "An Agent Skill that reports on, compares and draws runs of LLM agents with tracegram."
+    }
+  ]
+}

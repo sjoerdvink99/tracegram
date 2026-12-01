@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: FAQ
+    url: https://sjoerdvink99.github.io/tracegram/faq/
+    about: Common questions, answered.
+  - name: Documentation
+    url: https://sjoerdvink99.github.io/tracegram/
+    about: Guides, the gallery and the reference.

@@ -1,0 +1,24 @@
+# Changelog
+
+## Unreleased
+
+- **Real data everywhere.** The docs, the gallery, the playground, the examples and the tests read four event logs of real agents in `docs/assets`: τ-bench conversations of GPT-4o and Claude 3.5 Sonnet, Claude Code sessions from Trace Commons, Magentic-One teams from Who&When, and SWE-agent trajectories. Scripts in `examples/data` rebuild them; the synthetic data and `generate.py` are gone.
+- **Specs that travel.** Every spec in the docs names its data by a GitHub URL, so a copied spec renders as it is in the CLI, in Python and in a page. Each figure in the docs opens in the playground.
+- **URLs as sources.** `tracegram report` and `tracegram.read` take a URL as they take a file, `.eval` archives included, and Python charts read a `data.url` that is a URL.
+- **A CLI in Python.** `pip install tracegram` installs the `tracegram` command of the npm package, which with the `save` extra also writes `.png` and `.pdf`: `uvx --from "tracegram[save]" tracegram view.json -o figure.png`.
+- **Mappings inline.** `--trace` takes the mapping as JSON as well as a file.
+- **Agents.** The Agent Skill works headless: facts as text from Python, a PNG to look at, an interactive page for the user. It installs in Claude Code with `/plugin install tracegram --marketplace sjoerdvink99/tracegram`.
+- **Docs.** The grammar in full on the home page and the Grammar page; a section on why tracegram is a grammar of processes, not of graphics; an FAQ; the examples in the gallery.
+- **Fixes.** Views in a `vconcat` stay within their width: the row labels of `transitions` and the axis of `distribution` no longer push every view to the right, `graph` spreads its nodes over its width instead of a fixed spacing, the last bin of `distribution` no longer reaches past its axis, and the captions of `activities`, `durations` and `projection` are cut to fit. The CLI reads an empty file as no records.
+
+## 0.1.0 (2026-11-26)
+
+The first release, as `tracegram` on npm and PyPI.
+
+- **Grammar.** Five actors, sequence, parallel, choice, repetition in sequence `{m,n}` and in parallel `[m,n]`, nested contexts, signatures and failure. Parsing, printing, conformance, queries, abstraction to `full`, `names` or `actors` with loops counted or folded, and sampling, in TypeScript and Python, held to one shared set of cases.
+- **Data.** A view's `data` holds records, inline or at a `url`, filtered by `transform`. A `trace` mapping says which fields are the run, the actor, the name, the step and its parent, the time, the failure and the group. One `read` detects OpenTelemetry GenAI and OpenInference, OpenLLMetry, Langfuse, LangSmith, the OpenAI Agents SDK, Inspect AI, OpenAI, Anthropic and Gemini transcripts, Codex CLI, Claude Code with its sub-agents, ATIF, SWE-agent and OpenHands. Exports to OTLP/JSON, XES, OCEL 2.0, BPMN 2.0 and pm4py process trees.
+- **Views.** `diagram`, `timeline`, `handoffs`, `icicle`, `variants`, `transitions`, `graph`, `sankey`, `activities`, `sequences`, `distribution`, `durations` and `projection`, composed with `vconcat`, `hconcat` and `facet`, with two groups of runs compared on one diverging scale, and a JSON Schema for every spec.
+- **Aggregation.** A corpus is six tables, `runs`, `variants`, `tokens`, `steps`, `pairs` and `times`. Every corpus view abstracts, reads, counts, ranks and folds runs with stated units, and both test suites check that counts roll up across levels, every run conforms to its own abstraction, parallel steps never pair, and nothing is dropped.
+- **Compiled to Vega.** `compile` returns a self-contained Vega spec whose dataflow counts and recounts under interaction; `render` and `embed` run it, with selections, tooltips, a level switch and a `select` event.
+- **Reports and figures.** `tracegram report` writes one page of linked views of a file, a folder or two sources compared. Python charts show in notebooks and save `.svg`, `.png` and `.pdf` with the `save` extra, without Node.
+- **Bounded.** Expressions nest at most 64 levels, traces have at most 100,000 steps, and sizes are at most 1,000,000. Invalid input raises `ParseError`, `TraceError`, `SpecError` or `TypeError` with a location; readers skip what they cannot read.
