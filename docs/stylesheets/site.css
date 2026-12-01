@@ -1,0 +1,234 @@
+:root {
+  --md-primary-fg-color: #1c2027;
+  --md-accent-fg-color: #7b61ff;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #14161b;
+}
+
+.md-header__button.md-logo img {
+  height: 1.6rem;
+}
+
+.md-typeset .hero {
+  text-align: center;
+  margin: 1.5rem auto 2rem;
+  max-width: 40rem;
+}
+
+.md-typeset .hero-logo {
+  width: 6rem;
+}
+
+.md-typeset .hero h1 {
+  margin: 0.4rem 0 0.8rem;
+  font-weight: 700;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .hero p {
+  font-size: 1.05rem;
+}
+
+.md-typeset .hero .md-button {
+  margin: 0.3rem 0.2rem;
+}
+
+.md-typeset .tracegram-figure {
+  overflow-x: auto;
+  margin: 1em 0 0.5em;
+  padding: 0.4rem 0 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  background: #ffffff;
+}
+
+.md-typeset .tracegram-block {
+  margin: 1em 0;
+}
+
+.md-typeset .tracegram-block .tracegram-figure {
+  margin: 0;
+}
+
+.md-typeset .tracegram-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.md-typeset .tracegram-toggle {
+  padding: 0.1rem 0.5rem;
+  text-decoration: none;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  color: var(--md-default-fg-color--light);
+  font-family: var(--md-code-font-family);
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.md-typeset .tracegram-toggle::before {
+  content: "{ } ";
+}
+
+.md-typeset .tracegram-open::before {
+  content: "▸ ";
+}
+
+.md-typeset .tracegram-toggle:hover,
+.md-typeset .tracegram-toggle[aria-expanded="true"] {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+
+.md-typeset .tracegram-block > .highlight {
+  margin-top: 0.3rem;
+}
+
+.md-typeset .tracegram-block > .highlight[hidden] {
+  display: none;
+}
+
+.md-typeset .tracegram-error {
+  color: #e5484d;
+  font-family: var(--md-code-font-family);
+  font-size: 0.75em;
+  white-space: pre-wrap;
+}
+
+.md-typeset .grid.cards.tracegram-features {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.md-typeset .tracegram-playground-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.md-typeset .tracegram-playground select,
+.md-typeset .tracegram-playground button {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.md-typeset .tracegram-playground button:hover {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+
+.md-typeset .tracegram-playground-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.md-typeset .tracegram-playground-panes {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) 5fr;
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.md-typeset .tracegram-playground textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34rem;
+  padding: 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  background: var(--md-code-bg-color);
+  color: var(--md-code-fg-color);
+  font-family: var(--md-code-font-family);
+  font-size: 0.65rem;
+  resize: vertical;
+}
+
+.md-typeset .tracegram-playground .tracegram-figure {
+  margin: 0;
+  min-width: 0;
+}
+
+@media (max-width: 60em) {
+  .md-typeset .tracegram-playground-panes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.md-typeset table.tracegram-bnf {
+  display: table;
+  margin: 1.2em auto;
+  border: none;
+  font-family: var(--md-code-font-family);
+  font-size: 0.75rem;
+}
+
+.md-typeset table.tracegram-bnf td {
+  padding: 0.15rem 0.5rem;
+  border: none;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.md-typeset table.tracegram-bnf tr {
+  background: none;
+}
+
+.md-typeset table.tracegram-bnf td:first-child {
+  text-align: right;
+  font-weight: 700;
+}
+
+.md-typeset table.tracegram-bnf td:nth-child(2) {
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .tracegram-bnf i {
+  font-family: var(--md-text-font-family);
+  font-style: italic;
+}
+
+.md-typeset .tracegram-bnf code {
+  padding: 0;
+  background: none;
+  color: var(--md-accent-fg-color);
+  font-weight: 600;
+}
+
+.md-typeset .tracegram-bnf sup,
+.md-typeset .tracegram-bnf .meta {
+  color: var(--md-default-fg-color--light);
+}
+
+.md-header__faq {
+  margin: 0 0.6rem 0 0.2rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.md-header__faq:hover {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+
+.md-header__source {
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: none;
+}

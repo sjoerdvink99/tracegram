@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: python/pyproject.toml
+      - run: make install
+      - run: make check
+      - run: make docs
+        if: matrix.python != '3.10'
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci && npm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: js
+      - run: uv build python --out-dir "$RUNNER_TEMP/dist"
+      - name: The npm package works as installed
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm init -y > /dev/null
+          npm install ./tracegram-*.tgz
+          npx tracegram --version
+          npx tracegram "(model -> tool[])* -> model" -o loop.svg
+          node --input-type=module -e 'import { compile } from "tracegram"; compile({ mark: "diagram", process: "model" });'
+          test -s node_modules/tracegram/dist/view.schema.json
+      - name: The Python package works as installed
+        working-directory: ${{ runner.temp }}
+        run: |
+          uv venv wheel
+          uv pip install --python wheel "tracegram[save] @ file://$(ls "$PWD"/dist/*.whl)"
+          wheel/bin/tracegram --version
+          wheel/bin/tracegram "(model -> tool[])* -> model" -o loop.png
+          wheel/bin/python -c 'import tracegram; tracegram.Chart({"mark": "diagram", "process": "model"}).to_svg()'

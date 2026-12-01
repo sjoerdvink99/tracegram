@@ -1,0 +1,50 @@
+# tracegram
+
+> A grammar of agent processes, with declarative views compiled to Vega. Every run of an LLM agent becomes an expression in one formal grammar, which also writes down designs and queries. A JSON view spec maps the records an agent logs to those expressions and draws one of thirteen views, each a defined aggregation of the runs, compiled to Vega. It is not a grammar of graphics: the grammar describes agent processes, and the views have fixed encodings. Validate specs against https://cdn.jsdelivr.net/npm/tracegram/dist/view.schema.json; an invalid spec fails with the path of what is wrong.
+
+## A view spec
+
+{ "mark": "variants", "level": "names",
+  "data": { "url": "https://raw.githubusercontent.com/sjoerdvink99/tracegram/main/docs/assets/tau-bench.jsonl" },
+  "trace": { "run": "run", "actor": "actor", "name": "tool", "failed": "failed", "group": "model" } }
+
+- data: { "values": [...] } or { "url": "file.jsonl" or "https://..." }, optional "format". Telemetry in a standard (otel, openai_agents, langsmith, langfuse, inspect, messages, codex, claude_code, atif, swe_agent, openhands) needs no "trace" mapping.
+- transform: [{ "filter": predicate }], predicates { field, equal | oneOf | range | valid } combined with and, or, not. Filters records before mapping.
+- trace: maps record fields to run, actor, name, step, parent, start, end, failed, group. actor and name take { "field", "map" }; failed takes { "field", "equal" }; start and end take { "field", "unit": "s" | "ms" | "us" | "ns" }; group takes { "field", "order" } and compares at most two groups. step and parent nest records into agent contexts.
+- Actors: model, tool, agent, human, code. A step is actor.name, e.g. tool.search.
+
+## Marks
+
+- One run: timeline (needs times; lanes: step | agent), handoffs. Both take filter: { "param": name } to draw the first selected run.
+- Many runs: icicle, variants, sankey, projection (read each run's path; take level and loops); transitions, graph (read pairs of steps; take level and count); activities, durations (read steps; take level; durations needs times); sequences (x: step | time), distribution (measure: steps | failures | duration).
+- A design: diagram with "process": an expression.
+- level: full | names | actors. loops: count | fold. count: steps | runs. limit: how many items to show; the rest become one remainder.
+- Composition: vconcat, hconcat with shared data, transform and trace; facet: { "field" } with "spec": a view, one panel per value.
+
+## Interaction
+
+- params: [{ "name": "picked", "select": "click" | "hover" }] selects runs (steps in timeline, handoffs and diagram).
+- highlight: { "param": name } or an expression query; filter: { "param": name } keeps the selected runs.
+- tooltip: true, false or a list of fields.
+
+## Grammar
+
+process :- seq ( "|" seq )*; seq :- par ( "->" par )*; par :- term ( "||" term )*; term :- ( step | "(" process ")" ) repeat*; step :- actor ( "." name )? sig? body? "!"?; body :- "{" process "}"; sig :- "(" reps? ( "=>" reps? )? ")"; rep :- role ( ":" medium )? "[]"?; repeat :- "*" | "+" | "?" | "{" n ( "," m? )? "}" | "[" ( n ( "," m? )? )? "]".
+In queries, _ matches any step. Examples: (model -> tool[])* -> model; model.route -> (agent.billing | agent.tech); (model -> tool!){2,}; _!
+
+## Commands
+
+- npx tracegram report <file | folder | url> [<other>] [--trace mapping.json | --trace '{...}'] -o report.html: linked views of a corpus; a folder is one corpus, two sources are compared.
+- npx tracegram view.json -o figure.svg, or --vega for the compiled Vega spec. data.url is relative to the spec.
+- uvx --from "tracegram[save]" tracegram view.json -o figure.png: the same command from the Python package, writing .svg, .png, .pdf, .vg.json or .html.
+- Python: tracegram.read(path_or_url, mapping); tracegram.Corpus(runs).variants(level, loops), .find(query), .where(query), .conformance(design); tracegram.Diff(a, b, labels=(...), queries={...}).metrics(); tracegram.Chart(spec).save("figure.pdf").
+
+## Docs
+
+- https://sjoerdvink99.github.io/tracegram/quickstart/
+- https://sjoerdvink99.github.io/tracegram/grammar/
+- https://sjoerdvink99.github.io/tracegram/data/
+- https://sjoerdvink99.github.io/tracegram/views/
+- https://sjoerdvink99.github.io/tracegram/aggregation/
+- https://sjoerdvink99.github.io/tracegram/gallery/
+- https://sjoerdvink99.github.io/tracegram/faq/

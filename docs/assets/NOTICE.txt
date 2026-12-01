@@ -1,0 +1,41 @@
+The event logs in this folder are derived from public datasets. Each keeps the
+structure of every run (who acted, which tool, when, and whether it failed) and
+none of its text. The scripts in examples/data rebuild them.
+
+tau-bench.jsonl
+  From tau-bench, https://github.com/sierra-research/tau-bench
+  Copyright (c) 2024 Sierra. MIT License.
+
+claude-code.jsonl
+  From Trace Commons, https://huggingface.co/datasets/trace-commons/agent-traces
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+magentic-one.jsonl
+  From Who&When, https://huggingface.co/datasets/Kevin355/Who_and_When
+  and https://github.com/ag2ai/Agents_Failure_Attribution
+  Copyright (c) 2025 Ming Yin. MIT License.
+
+swe-agent.jsonl
+  From nebius/SWE-agent-trajectories,
+  https://huggingface.co/datasets/nebius/SWE-agent-trajectories
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+The MIT License, for tau-bench and Who&When:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
