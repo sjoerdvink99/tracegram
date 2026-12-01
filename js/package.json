@@ -63,7 +63,7 @@
     "@types/jsdom": "^21.1.7",
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "dts-bundle-generator": "^9.5.1",
+    "dts-bundle-generator": "^10.0.0",
     "esbuild": "^0.25.12",
     "eslint": "^9.39.5",
     "jiti": "^2.7.0",
