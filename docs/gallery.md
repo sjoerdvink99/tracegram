@@ -1,6 +1,6 @@
 # Gallery
 
-Every figure below is drawn from its spec, from public data of real agents. Click **Spec** under a figure to show it, copy it and render it anywhere: its data is a URL. **Playground** opens it to edit.
+Every figure below is drawn from its spec, from public data of real agents. For figures that answer a question, see [Use cases](cases.md). Click **Spec** under a figure to show it, copy it and render it anywhere: its data is a URL. **Playground** opens it to edit.
 
 ## The data
 
@@ -10,6 +10,7 @@ Every figure below is drawn from its spec, from public data of real agents. Clic
 | [`claude-code.jsonl`](https://raw.githubusercontent.com/sjoerdvink99/tracegram/main/docs/assets/claude-code.jsonl) | 28 | Claude Code sessions on open-source projects, timed | [Trace Commons](https://huggingface.co/datasets/trace-commons/agent-traces) (CC BY 4.0) |
 | [`magentic-one.jsonl`](https://raw.githubusercontent.com/sjoerdvink99/tracegram/main/docs/assets/magentic-one.jsonl) | 58 | Magentic-One teams on GAIA and AssistantBench tasks, each with its decisive error marked | [Who&When](https://huggingface.co/datasets/Kevin355/Who_and_When) (MIT) |
 | [`swe-agent.jsonl`](https://raw.githubusercontent.com/sjoerdvink99/tracegram/main/docs/assets/swe-agent.jsonl) | 400 | SWE-agent fixing 57 GitHub issues with three models | [nebius/SWE-agent-trajectories](https://huggingface.co/datasets/nebius/SWE-agent-trajectories) (CC BY 4.0) |
+| [`mast.jsonl`](https://raw.githubusercontent.com/sjoerdvink99/tracegram/main/docs/assets/mast.jsonl) | 158 | Magentic-One teams on GAIA tasks, each labelled aligned or misaligned between its agents | [MAD](https://huggingface.co/datasets/mcemri/MAD), from [MAST](https://arxiv.org/abs/2503.13657) (CC BY 4.0) |
 
 Each is an event log with one record per step, made by a script in [`examples/data`](https://github.com/sjoerdvink99/tracegram/tree/main/examples/data) that keeps the structure of each run and none of its text. A `trace` mapping in every spec says which field is what:
 
@@ -377,6 +378,8 @@ Complete programs in [`examples/`](https://github.com/sjoerdvink99/tracegram/tre
 | [Traces](https://github.com/sjoerdvink99/tracegram/blob/main/examples/notebooks/02_traces.ipynb) | records to traces, queries, and the tables of a corpus |
 | [Model comparison](https://github.com/sjoerdvink99/tracegram/blob/main/examples/notebooks/03_model_comparison.ipynb) | how GPT-4o and Claude 3.5 Sonnet differ on the same customers |
 | [Failure triage](https://github.com/sjoerdvink99/tracegram/blob/main/examples/notebooks/04_failure_triage.ipynb) | which steps fail, what happens next, and who made the decisive error |
+| [Self-repair](https://github.com/sjoerdvink99/tracegram/blob/main/examples/notebooks/05_self_repair.ipynb) | how Claude Code and SWE-agent recover from a failed step, and which recoveries resolve the issue |
+| [Collisions](https://github.com/sjoerdvink99/tracegram/blob/main/examples/notebooks/06_collisions.ipynb) | how Magentic-One runs labelled inter-agent misalignment differ, and parallel steps that collide |
 | [Benchmarks](https://github.com/sjoerdvink99/tracegram/tree/main/examples/benchmarks) | compile time, spec size and interaction as a corpus grows, and agreement with pm4py |
 
 Built something with tracegram? [Add it here](contributing.md).

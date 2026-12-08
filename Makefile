@@ -46,6 +46,7 @@ data:
 	python examples/data/claude_code.py
 	python examples/data/magentic_one.py
 	python examples/data/swe_agent.py
+	python examples/data/mast.py
 
 version:
 	python .github/version.py $(VERSION)

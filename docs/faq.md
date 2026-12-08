@@ -6,11 +6,30 @@ A formal grammar of agent processes, with declarative views compiled to Vega. Ev
 
 ## Is it a visualization grammar, like Vega-Lite or ggplot2?
 
-No. Vega-Lite and ggplot2 are grammars of graphics: their sentences describe charts. tracegram's grammar describes agent processes: what an agent did, may do, or should not do. Its views are a fixed vocabulary, each a defined aggregation of the expressions with its layout chosen for you, so that linked views always encode actors, failures and groups the same way. Vega does the drawing. See [A grammar of processes, not of graphics](index.md#a-grammar-of-processes-not-of-graphics).
+No. Vega-Lite and ggplot2 are grammars of graphics: their sentences describe charts. tracegram's grammar describes agent processes: what an agent did, may do, or should not do. Its views are a fixed vocabulary, each a defined aggregation of the expressions with its layout chosen for you, so that linked views always encode actors, failures and groups the same way. Vega does the drawing.
 
-## Why a grammar, and not just a set of charts?
+| | Vega-Lite | tracegram |
+|---|---|---|
+| The grammar describes | a chart | what an agent did, may do, or should not do |
+| You declare | how fields map to visual channels | how records map to runs, how runs are abstracted, and which view to draw |
+| Every number is | an aggregate of table rows | an aggregate of runs, with a unit and a definition |
+| Compiles to | Vega | Vega |
 
-Because the hard part of looking at many agent runs is not drawing them but deciding what counts as the same run. In the grammar, runs can be made coarser before they are counted (rename steps, keep only actors, fold loops), designs can be checked against runs, and patterns can be found inside them, all in one syntax. Every number in a view is then defined over the expressions, so it means the same in every view. See [Aggregation](aggregation.md).
+For a chart the views do not offer, draw a corpus's [tables](tables.md) with Vega-Lite, Altair or pandas.
+
+## Why a grammar, and not just traces?
+
+A trace in an observability tool is a list or tree of spans: enough to read one run. Questions about agents are about many runs, and need what spans do not have:
+
+| To | With spans | With the grammar |
+|---|---|---|
+| say what to look for | a filter on the fields of one span | a pattern over steps, with order, repetition, parallelism, nesting and failure: `tool.edit! -> model -> tool.edit!`, `agent.WebSurfer{6,}`, `_ || _!` |
+| say what should happen | prose, or code | a design, tested against every run with `conforms` |
+| decide that two runs are the same | compare lists of span names, losing parallelism and nesting | abstract the expressions, keeping names or only actors and folding loops; equal expressions are one variant |
+| compare logs from two frameworks | two parsers | both read into one grammar |
+| reproduce a figure | a notebook of plotting code | a JSON spec whose every number is defined over the expressions |
+
+Because runs, designs and queries are expressions, what is done to them has stated properties: every run conforms to its own abstraction, the counts of a coarser abstraction are sums of the finer ones, and parallel branches never count as following each other. See [Aggregation](aggregation.md), and the [use cases](cases.md) for the grammar at work on real runs.
 
 ## Do I have to change how my agent logs?
 

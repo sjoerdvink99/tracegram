@@ -1,4 +1,5 @@
 import type { Data, GroupMark, Legend, Mark, Scale, Signal, Spec as VegaSpec } from "vega";
+import { append } from "../collections";
 import { configure, SMALL, theme, type Config } from "../config";
 import { corpus, hits, matching, type Corpus } from "../data/corpus";
 import { ACTORS, ANY, type Actor, type Node } from "../grammar/ast";
@@ -258,7 +259,7 @@ function pointed(marks: Mark[], selectable: Set<string>): Mark[] {
 
 function selections(views: UnitSpec[], parts: Part[]): { data: Data[]; signals: Signal[] } {
   const declared = new Map<string, { view: number; param: Param }[]>();
-  views.forEach((view, index) => view.params?.forEach((param) => declared.set(param.name, [...(declared.get(param.name) ?? []), { view: index, param }])));
+  views.forEach((view, index) => view.params?.forEach((param) => append(declared, param.name, { view: index, param })));
   const everything = parts.flatMap((each) => each.selectable);
   const on = (names: string[]) => `item() && item().mark && indexof(${literal(names)}, item().mark.name) >= 0`;
   const data: Data[] = [];

@@ -93,16 +93,10 @@ export function sankey(unit: Unit<SankeySpec>): Part {
   }
   const span = perLevel(corpus, (abstraction) => Math.max(1, ...kinds.filter((kind) => kind.level === ordinal(abstraction)).map((kind) => kind.column + 1)));
   const x = (column: string) => `${column} * ${spacing}`;
-  const before = (groupby: string, by: string, as: string): Transforms => ({
-    type: "window",
-    groupby: [groupby],
-    sort: { field: by },
-    ops: ["sum"],
-    fields: ["size"],
-    as: [as],
-    frame: [null, -1],
-    ignorePeers: true,
-  });
+  const before = (groupby: string, by: string, as: string): Transforms[] => [
+    { type: "window", groupby: [groupby], sort: { field: by }, ops: ["sum"], fields: ["size"], as: [as], ignorePeers: true },
+    { type: "formula", as, expr: `datum.${as} - datum.size` },
+  ];
   const hue = (node: string) => `${node}.last ? ${literal(config.faint)} : scale(${literal(unit.actor)}, ${node}.actor)`;
   const tipFields = shares(corpus);
 
@@ -208,7 +202,7 @@ export function sankey(unit: Unit<SankeySpec>): Part {
             ops: ["row_number"],
             as: ["index"],
           },
-          before("column", "index", "before"),
+          ...before("column", "index", "before"),
         ],
       },
       {
@@ -239,8 +233,8 @@ export function sankey(unit: Unit<SankeySpec>): Part {
           { type: "filter", expr: "datum.from && datum.to" },
           { type: "formula", as: "fromY", expr: "datum.from.y" },
           { type: "formula", as: "toY", expr: "datum.to.y" },
-          before("source", "toY", "out"),
-          before("target", "fromY", "in"),
+          ...before("source", "toY", "out"),
+          ...before("target", "fromY", "in"),
           { type: "formula", as: "sx", expr: `${x("datum.column")} + ${NODE}` },
           { type: "formula", as: "tx", expr: x("(datum.column + 1)") },
           { type: "formula", as: "sy", expr: `datum.from.y + (datum.out || 0) * ${scale}` },

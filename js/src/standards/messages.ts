@@ -1,3 +1,4 @@
+import { append } from "../collections";
 import { EMPTY, type Actor } from "../grammar/ast";
 import type { Interval } from "../spec";
 import { MESSAGES, lookup } from "./conventions";
@@ -31,7 +32,7 @@ const earliest = (...values: Moment[]): Moment => values.find((value) => value !
 
 export class Transcript {
   turns: Turn[] = [];
-  pending = new Map<string, Call>();
+  private pending = new Map<string, Call>();
   private keyed = new Map<string, Turn>();
   private open = false;
   private clock: Moment = null;
@@ -103,8 +104,7 @@ export function claudeCode(source: unknown): TracedRun[] {
   const threads: Threads = new Map();
   for (const line of lines) {
     const [table, key] = line.isSidechain === true ? [threads, line.agentId] : [sessions, line.sessionId];
-    const id = text(key) || "";
-    table.set(id, [...(table.get(id) ?? []), line]);
+    append(table, text(key) || "", line);
   }
   const links = new Map<string, string>();
   for (const line of lines) {

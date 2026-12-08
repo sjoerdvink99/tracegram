@@ -54,9 +54,6 @@ path = "src/tracegram/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tracegram"]
 
-[tool.hatch.metadata]
-allow-direct-references = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore:::pm4py.*", "ignore::DeprecationWarning:py_mini_racer.*", "ignore::PendingDeprecationWarning:numpy.*", "error:::tracegram", "error:::tracegram\\..*"]

@@ -31,6 +31,14 @@ Or drop a file into the [playground](https://sjoerdvink99.github.io/tracegram/pl
 
 ![Two models, the same 50 customers](docs/figures/difference.svg)
 
+## Use cases
+
+Each question is one expression, which a view highlights, counts or compares on real runs ([Use cases](https://sjoerdvink99.github.io/tracegram/cases/)):
+
+- **Where runs go wrong.** `_! -> _*`: in 36 of 58 failed Magentic-One runs the decisive error falls within the first ten steps.
+- **Self-repair.** `tool.edit! -> model -> tool.edit!`: unresolved SWE-agent runs retry a failed edit and fail again twice as often as resolved ones.
+- **Agents that collide.** `model.plan -> _* -> model.plan`: Magentic-One runs labelled inter-agent misalignment throw away their plan five times as often.
+
 ## Install
 
 ```bash

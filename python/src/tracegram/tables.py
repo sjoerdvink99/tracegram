@@ -93,7 +93,7 @@ def failed(node: Node) -> bool:
 def tables(runs: Iterable[Trace | Node | str]) -> Tables:
     traced = [run if isinstance(run, Trace) else trace(run, id=str(k)) for k, run in enumerate(runs)]
     found: dict[str, list[dict]] = {name: [] for name in COLUMNS}
-    known: dict[tuple[str, tuple[str, ...]], int] = {}
+    known: dict[tuple[str, ...], int] = {}
     assigned = {
         abstraction(level, loops): [_variant(run.process, level, loops, known, found) for run in traced]
         for loops in LOOPS
@@ -108,7 +108,9 @@ def tables(runs: Iterable[Trace | Node | str]) -> Tables:
     return Tables(**{name: pd.DataFrame(rows, columns=pd.Index(COLUMNS[name])) for name, rows in found.items()})
 
 
-def _variant(node: Node, level: str, loops: str, known: dict, found: dict[str, list[dict]]) -> int:
+def _variant(
+    node: Node, level: str, loops: str, known: dict[tuple[str, ...], int], found: dict[str, list[dict]]
+) -> int:
     key = abstraction(level, loops)
     items = sequence(node, level, loops)
     identity = tuple(map(str, items))

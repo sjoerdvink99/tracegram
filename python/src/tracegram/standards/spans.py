@@ -54,8 +54,8 @@ def otel(source: Records) -> list[Trace]:
 
 
 def openai_agents(source: Records) -> list[Trace]:
-    spans = _flatten(records(source), "spans")
-    return build(_openai(span, index) for index, span in enumerate(spans) if isinstance(span.get("span_data"), dict))
+    spans = [span for span in _flatten(records(source), "spans") if isinstance(span.get("span_data"), dict)]
+    return build(_openai(span, index) for index, span in enumerate(spans))
 
 
 def langsmith(source: Records) -> list[Trace]:

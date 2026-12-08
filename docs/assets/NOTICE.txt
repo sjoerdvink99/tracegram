@@ -20,6 +20,11 @@ swe-agent.jsonl
   https://huggingface.co/datasets/nebius/SWE-agent-trajectories
   Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 
+mast.jsonl
+  From MAD, the dataset of MAST (Cemri et al., Why Do Multi-Agent LLM Systems
+  Fail?), https://huggingface.co/datasets/mcemri/MAD
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
 The MIT License, for tau-bench and Who&When:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

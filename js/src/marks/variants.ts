@@ -193,14 +193,13 @@ export function variants(unit: Unit<VariantsSpec>): Part {
   ];
 
   const chipFields = ["text", "actors", "failed", "w"];
-  const prefix = (frame: [null, number]): Transforms => ({
+  const prefix = (op: "min" | "lag", field: string, as: string): Transforms => ({
     type: "window",
     groupby: ["variant"],
     sort: { field: "index" },
-    ops: ["min"],
-    fields: ["ok"],
-    as: [frame[1] ? "before" : "shown"],
-    frame,
+    ops: [op],
+    fields: [field],
+    as: [as],
     ignorePeers: true,
   });
 
@@ -233,8 +232,8 @@ export function variants(unit: Unit<VariantsSpec>): Part {
           { type: "formula", as: "left", expr: "datum.count - datum.index - 1" },
           { type: "lookup", from: name("reserves"), key: "left", fields: ["left"], values: ["reserve"], default: 0 },
           { type: "formula", as: "ok", expr: `datum.end + datum.reserve <= ${room} ? 1 : 0` },
-          prefix([null, 0]),
-          prefix([null, -1]),
+          prefix("min", "ok", "shown"),
+          prefix("lag", "shown", "before"),
         ],
       },
       { name: visible, source: chips, transform: [{ type: "filter", expr: "datum.shown" }] },

@@ -7,6 +7,7 @@ const TAU_BENCH = { url: `${ASSETS}tau-bench.jsonl` };
 const CLAUDE_CODE = { url: `${ASSETS}claude-code.jsonl` };
 const MAGENTIC_ONE = { url: `${ASSETS}magentic-one.jsonl` };
 const SWE_AGENT = { url: `${ASSETS}swe-agent.jsonl` };
+const MAST = { url: `${ASSETS}mast.jsonl` };
 const AIRLINE = { run: "run", actor: "actor", name: "tool", failed: "failed", group: "model" };
 const SESSIONS = { run: "session", actor: "actor", name: "name", start: "start", end: "end", failed: "failed" };
 const TEAMS = { run: "task", step: "step", parent: "parent", actor: "actor", name: "name", failed: "failed" };
@@ -14,8 +15,21 @@ const TEAMS = { run: "task", step: "step", parent: "parent", actor: "actor", nam
 const EXAMPLES: Record<string, object> = {
   "GPT-4o and Claude 3.5 Sonnet on τ-bench, as a report": { data: TAU_BENCH, trace: AIRLINE, vconcat: layout.views },
   "28 Claude Code sessions, as a report": { data: CLAUDE_CODE, trace: SESSIONS, vconcat: [...layout.views, layout.timed] },
+  "Where Magentic-One runs go wrong": { mark: "sequences", highlight: "_! -> _*", limit: 20, data: MAGENTIC_ONE, trace: TEAMS },
+  "How Claude Code repairs a failed edit": {
+    mark: "sequences",
+    highlight: "(tool.Edit! | tool.Write!) -> model -> tool.Read -> model -> (tool.Edit | tool.Write)",
+    data: CLAUDE_CODE,
+    trace: SESSIONS,
+  },
+  "Where Magentic-One agents collide": {
+    mark: "sequences",
+    limit: 24,
+    highlight: "model.plan -> _* -> model.plan",
+    data: MAST,
+    trace: { run: "run", actor: "actor", name: "name", failed: "failed", group: { field: "alignment", order: ["misaligned", "aligned"] } },
+  },
   "How two models start a conversation": { mark: "icicle", level: "names", height: 260, data: TAU_BENCH, trace: AIRLINE },
-  "Which step follows which": { mark: "transitions", limit: 12, data: TAU_BENCH, trace: AIRLINE },
   "Hand-offs in a Magentic-One team": { mark: "handoffs", transform: [{ filter: { field: "task", equal: "14" } }], data: MAGENTIC_ONE, trace: TEAMS },
   "What resolved SWE-agent runs do differently": {
     mark: "activities",

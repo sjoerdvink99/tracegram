@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-- **Real data everywhere.** The docs, the gallery, the playground, the examples and the tests read four event logs of real agents in `docs/assets`: τ-bench conversations of GPT-4o and Claude 3.5 Sonnet, Claude Code sessions from Trace Commons, Magentic-One teams from Who&When, and SWE-agent trajectories. Scripts in `examples/data` rebuild them; the synthetic data and `generate.py` are gone.
+- **Real data everywhere.** The docs, the gallery, the playground, the examples and the tests read five event logs of real agents in `docs/assets`: τ-bench conversations of GPT-4o and Claude 3.5 Sonnet, Claude Code sessions from Trace Commons, Magentic-One teams from Who&When, SWE-agent trajectories, and Magentic-One teams labelled by MAST from MAD. Scripts in `examples/data` rebuild them; the synthetic data and `generate.py` are gone.
 - **Specs that travel.** Every spec in the docs names its data by a GitHub URL, so a copied spec renders as it is in the CLI, in Python and in a page. Each figure in the docs opens in the playground.
 - **URLs as sources.** `tracegram report` and `tracegram.read` take a URL as they take a file, `.eval` archives included, and Python charts read a `data.url` that is a URL.
 - **A CLI in Python.** `pip install tracegram` installs the `tracegram` command of the npm package, which with the `save` extra also writes `.png` and `.pdf`: `uvx --from "tracegram[save]" tracegram view.json -o figure.png`.
 - **Mappings inline.** `--trace` takes the mapping as JSON as well as a file.
 - **Agents.** The Agent Skill works headless: facts as text from Python, a PNG to look at, an interactive page for the user. It installs in Claude Code with `/plugin install tracegram --marketplace sjoerdvink99/tracegram`.
-- **Docs.** The grammar in full on the home page and the Grammar page; a section on why tracegram is a grammar of processes, not of graphics; an FAQ; the examples in the gallery.
-- **Fixes.** Views in a `vconcat` stay within their width: the row labels of `transitions` and the axis of `distribution` no longer push every view to the right, `graph` spreads its nodes over its width instead of a fixed spacing, the last bin of `distribution` no longer reaches past its axis, and the captions of `activities`, `durations` and `projection` are cut to fit. The CLI reads an empty file as no records.
+- **Docs.** A short home page on the idea; a Use cases page on where runs go wrong, self-repair and agents that collide, each answered with one expression on real runs, with notebooks to match; an FAQ on why a grammar and not just traces, and why it is a grammar of processes, not of graphics; the examples in the gallery.
+- **Fixes.** Views in a `vconcat` stay within their width: the row labels of `transitions` and the axis of `distribution` no longer push every view to the right, `graph` spreads its nodes over its width instead of a fixed spacing, the last bin of `distribution` no longer reaches past its axis, and the captions of `activities`, `durations` and `projection` are cut to fit. The CLI reads an empty file as no records. `sankey` and `variants` draw the same in the Vega of vl-convert, so figures saved from Python match the browser. The OpenAI Agents reader numbers spans the same way in Python as in TypeScript. The npm package needs Node 20 or later.
 
 ## 0.1.0 (2026-11-26)
 

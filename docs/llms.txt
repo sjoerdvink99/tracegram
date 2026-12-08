@@ -42,6 +42,7 @@ In queries, _ matches any step. Examples: (model -> tool[])* -> model; model.rou
 ## Docs
 
 - https://sjoerdvink99.github.io/tracegram/quickstart/
+- https://sjoerdvink99.github.io/tracegram/cases/
 - https://sjoerdvink99.github.io/tracegram/grammar/
 - https://sjoerdvink99.github.io/tracegram/data/
 - https://sjoerdvink99.github.io/tracegram/views/
