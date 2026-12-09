@@ -14,7 +14,7 @@ abstract: >-
 authors:
   - family-names: Vink
     given-names: Sjoerd
-version: 0.2.0
+version: 0.2.1
 date-released: 2026-12-09
 license: MIT
 url: https://sjoerdvink99.github.io/tracegram/

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.1 (2026-12-09)
+
+- **Fixes.** The npm package keeps its `tracegram` command: the release builds before it publishes, so npm no longer drops the `bin` it cannot find. 0.2.0 was published to PyPI only.
+
 ## 0.2.0 (2026-12-09)
 
 - **Policies.** A policy joins designs and rules with `&`: `no P` for a pattern that must not occur, and `every` or `no` with `after`, `before` or `with` for two steps in the run's order, across parallel branches and sub-agents. `check(run, policy)` in both languages returns each violation with its steps; with `partial` it reports only what no continuation of a running session can repair. `Corpus.check` and `Corpus.conformance` take a policy.

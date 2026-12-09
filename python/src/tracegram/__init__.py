@@ -35,7 +35,7 @@ from .syntax import ACTORS, MAX_DEPTH, MAX_STEPS, Alt, Gap, Node, Par, Rep, Repe
 from .tables import Tables, tables
 from .trace import Trace, TraceError, is_ground, size, trace
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "ACTORS",
