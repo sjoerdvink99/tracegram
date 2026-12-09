@@ -7,7 +7,7 @@ import { units } from "../src/compile";
 import { items, run } from "./headless";
 
 const LOOP = "(model -> tool[])* -> model";
-const RUNS = ["model -> tool.read -> model", "model -> tool.read -> model -> tool.write! -> model", "model -> tool.read || tool.list -> model"];
+const RUNS = ["model -> tool.read -> model", "model -> tool.read -> model -> tool.write! -> model", "model -> (tool.read || tool.list) -> model"];
 const VALUES = { values: RUNS };
 const GROUPS = { values: [...RUNS.map((process) => ({ process, version: "old" })), ...RUNS.slice(1).map((process) => ({ process, version: "new" }))] };
 const VERSIONS = { group: "version" };

@@ -205,7 +205,8 @@
       "<local-command-stderr>",
       "<system-reminder>"
     ],
-    "subagents": ["Task", "Agent"]
+    "subagents": ["Task", "Agent"],
+    "resources": ["file_path", "notebook_path", "path", "filename"]
   },
   "trajectories": {
     "openhands": {

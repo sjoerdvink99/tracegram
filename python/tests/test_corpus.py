@@ -42,6 +42,15 @@ def test_find_lists_every_match_of_every_run():
     assert list(zip(frame["trace"], frame["match"], strict=True)) == expected
 
 
+def test_check_lists_every_violation_and_conformance_reads_a_policy():
+    corpus = tracegram.Corpus(["human.approve -> tool.delete", "tool.delete -> human.approve", "model"])
+    policy = "every tool.delete after human.approve"
+    frame = corpus.check(policy)
+    assert list(zip(frame["trace"], frame["clause"], frame["steps"], strict=True)) == [("1", policy, (0,))]
+    assert corpus.conformance(policy) == 2 / 3
+    assert corpus.conformance(f"{policy} & no model") == 1 / 3
+
+
 def test_select_keeps_the_corpus_order():
     corpus = tracegram.Corpus(RUNS)
     picked = [RUNS[7].id, RUNS[2].id, "missing"]
@@ -53,6 +62,7 @@ def test_an_empty_corpus_is_well_defined():
     assert len(corpus) == 0
     assert corpus.variants().empty
     assert corpus.conformance("model") == 0
+    assert corpus.check("model").empty
     assert len(corpus.where("model")) == 0
 
 

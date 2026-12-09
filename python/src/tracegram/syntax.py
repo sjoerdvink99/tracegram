@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass
 
 from .display import Displayable
 
 ACTORS = ("model", "tool", "agent", "human", "code")
 ANY = "_"
+ORDERS = ("after", "before", "with")
 MAX_DEPTH = 64
 MAX_STEPS = 100_000
+MAX_CLAUSES = 1_000
+
+IDENTIFIER = re.compile(r"\$?[A-Za-z_][A-Za-z0-9_]*")
+SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 class Node(Displayable):
@@ -47,6 +54,8 @@ class Step(Node):
     sig: Sig | None = None
     body: Node | None = None
     failed: bool = False
+    resource: str | None = None
+    negated: bool = False
 
 
 @dataclass(frozen=True, repr=False)
@@ -72,7 +81,58 @@ class Repeat(Node):
     parallel: bool = False
 
 
+@dataclass(frozen=True, repr=False)
+class Gap(Node):
+    pass
+
+
 EMPTY = Seq(())
+GAP = Gap()
+
+
+@dataclass(frozen=True)
+class Design:
+    process: Node
+
+    def __str__(self) -> str:
+        return str(self.process)
+
+
+@dataclass(frozen=True)
+class Absent:
+    pattern: Node
+
+    def __str__(self) -> str:
+        return f"no {self.pattern}"
+
+
+@dataclass(frozen=True)
+class Rule:
+    every: bool
+    left: Step
+    order: str
+    right: Step
+
+    def __str__(self) -> str:
+        return f"{'every' if self.every else 'no'} {self.left} {self.order} {self.right}"
+
+
+Clause = Design | Absent | Rule
+Policy = tuple[Clause, ...]
+
+
+def is_variable(key: str | None) -> bool:
+    return key is not None and key.startswith("$")
+
+
+def key(value: str) -> str:
+    if IDENTIFIER.fullmatch(value):
+        return value
+    return SURROGATE.sub(lambda found: f"\\u{ord(found.group()):04x}", json.dumps(value, ensure_ascii=False))
+
+
+def policy_text(policy: Policy) -> str:
+    return " & ".join(map(str, policy))
 
 
 def seq(*items: Node) -> Node:
@@ -110,7 +170,8 @@ def children(node: Node) -> tuple[Node, ...]:
 
 def head(step: Step) -> str:
     name = f".{step.name}" if step.name else ""
-    return f"{step.actor}{name}{step.sig or ''}"
+    resource = f"@{key(step.resource)}" if step.resource else ""
+    return f"{'~' if step.negated else ''}{step.actor}{name}{resource}{step.sig or ''}"
 
 
 def label(step: Step) -> str:
@@ -137,23 +198,26 @@ def bound(lo: int, hi: int | None, parallel: bool = False) -> str:
             return f"{{{lo},{hi}}}"
 
 
-def render(node: Node, outer: int = 0) -> str:
-    text, precedence = _text(node)
-    return f"({text})" if precedence < outer else text
-
-
-def _text(node: Node) -> tuple[str, int]:
+def render(node: Node) -> str:
     match node:
         case Step(body=None):
-            return label(node), 4
+            return label(node)
         case Step(body=Node() as body):
-            return f"{head(node)}{{ {render(body)} }}{'!' if node.failed else ''}", 4
+            return f"{head(node)}{{ {render(body)} }}{'!' if node.failed else ''}"
+        case Repeat(node=Gap()):
+            return "(...)" + bound(node.lo, node.hi, node.parallel)
         case Repeat():
-            return render(node.node, 3) + bound(node.lo, node.hi, node.parallel), 3
-        case Par():
-            return " || ".join(render(branch, 3) for branch in node.branches), 2
+            return _wrapped(node.node) + bound(node.lo, node.hi, node.parallel)
+        case Gap():
+            return "..."
         case Seq():
-            return " -> ".join(render(item, 2) for item in node.items), 1
+            return " -> ".join(map(_wrapped, node.items))
+        case Par():
+            return " || ".join(map(_wrapped, node.branches))
         case Alt():
-            return " | ".join(render(option, 1) for option in node.options), 0
+            return " | ".join(map(_wrapped, node.options))
     raise TypeError(f"not a process node: {node!r}")
+
+
+def _wrapped(node: Node) -> str:
+    return f"({render(node)})" if isinstance(node, (Seq, Par, Alt)) else render(node)

@@ -11,7 +11,7 @@ const CONVENTIONS = conventions as unknown as {
   names: Record<string, string[]>;
   failure: { status: (string | number)[]; attributes: string[]; events: string[] };
   spans: Record<string, Record<string, string | null>>;
-  messages: { roles: Record<string, string>; hosted: string[]; calls: string[]; injected: string[]; subagents: string[] };
+  messages: { roles: Record<string, string>; hosted: string[]; calls: string[]; injected: string[]; subagents: string[]; resources: string[] };
   trajectories: { openhands: Record<string, string> };
 };
 

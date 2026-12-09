@@ -152,6 +152,13 @@ def first(*values):
     return next((value for value in values if value is not None), None)
 
 
+def resource(value) -> str | None:
+    found = text(value)
+    if not found:
+        return None
+    return f"./{found}" if found.startswith("$") else found
+
+
 def text(value) -> str | None:
     if isinstance(value, str):
         return value

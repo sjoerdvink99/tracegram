@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import fixtures from "../../grammar/fixtures.json";
-import { ParseError, TraceError, abstract, conforms, find, fold, parse, print, steps, trace, type Level, type Loops } from "../src";
+import {
+  ParseError,
+  TraceError,
+  abstract,
+  check,
+  conforms,
+  find,
+  fold,
+  parse,
+  parsePolicy,
+  print,
+  printPolicy,
+  steps,
+  trace,
+  type Level,
+  type Loops,
+} from "../src";
 
 describe("grammar fixtures", () => {
   it.each(fixtures.roundtrip)("prints %s canonically", (text) => {
@@ -43,6 +59,22 @@ describe("grammar fixtures", () => {
 
   it.each(fixtures.designs)("abstracts the design %s at %s with loops %s", (spec, level, loops, expected) => {
     expect(print(abstract(parse(spec), level as Level, loops as Loops))).toBe(expected);
+  });
+
+  it.each(fixtures.policies)("prints the policy %s canonically", (text) => {
+    expect(printPolicy(parsePolicy(text))).toBe(text);
+  });
+
+  it.each(fixtures.policyErrors)("rejects the policy %s", (text) => {
+    expect(() => parsePolicy(text)).toThrow(ParseError);
+  });
+
+  it.each(fixtures.check)("checks %s against %s", (run, policy, expected) => {
+    expect(check(run as string, policy as string).map((violation) => [violation.clause, violation.steps])).toEqual(expected);
+  });
+
+  it.each(fixtures.partial)("checks the prefix %s against %s", (run, policy, expected) => {
+    expect(check(run as string, policy as string, { partial: true }).map((violation) => [violation.clause, violation.steps])).toEqual(expected);
   });
 
   it("prints each node of a list on its own, whatever its position", () => {

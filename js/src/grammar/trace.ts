@@ -1,4 +1,4 @@
-import { ANY, MAX_STEPS, parallel, sequence, type Node } from "./ast";
+import { ANY, MAX_STEPS, isVariable, parallel, sequence, type Node } from "./ast";
 import { parse } from "./parse";
 import { print } from "./print";
 
@@ -17,6 +17,8 @@ export function size(node: Node): number {
   switch (node.t) {
     case "step":
       if (node.actor === ANY) throw new TraceError("a trace cannot contain the wildcard '_'");
+      if (node.negated) throw new TraceError(`a trace cannot contain a negated step: ${print(node)}`);
+      if (isVariable(node.name) || isVariable(node.resource)) throw new TraceError(`a trace cannot contain a variable: ${print(node)}`);
       return 1 + (node.body ? size(node.body) : 0);
     case "seq":
     case "par":
@@ -24,6 +26,8 @@ export function size(node: Node): number {
     case "repeat":
       if (node.lo !== node.hi) break;
       return node.lo && node.lo * size(node.node);
+    case "gap":
+      throw new TraceError("a trace cannot contain '...'");
   }
   throw new TraceError(`a trace has no choice or open repetition: ${print(node)}`);
 }
@@ -45,7 +49,7 @@ function expand(node: Node): Node {
       const copies = Array.from({ length: node.lo }, () => expand(node.node));
       return node.parallel ? ordered(parallel(copies)) : sequence(copies);
     }
-    case "alt":
+    default:
       throw new TraceError(`a trace has no choice: ${print(node)}`);
   }
 }

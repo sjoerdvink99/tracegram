@@ -2,7 +2,7 @@
 
 ## What is tracegram?
 
-A formal grammar of agent processes, with declarative views compiled to Vega. Every run of an agent becomes an expression such as `human -> model -> tool.search! -> model`; the same syntax writes down a design (every run a system allows) and a query (a pattern to find in runs). Thirteen views count, compare and query those expressions, and compile to [Vega](https://vega.github.io/vega/).
+A formal grammar of agent processes, with declarative views compiled to Vega. Every run of an agent becomes an expression such as `human -> model -> tool.search! -> model`; the same syntax writes down a design (every run a system allows), a query (a pattern to find in runs) and a policy (what every run must keep). Thirteen views count, compare and query those expressions, and compile to [Vega](https://vega.github.io/vega/); `tracegram check` tests a policy over runs, in CI, and `tracegram guard` before each tool call of a Claude Code session.
 
 ## Is it a visualization grammar, like Vega-Lite or ggplot2?
 
@@ -23,8 +23,8 @@ A trace in an observability tool is a list or tree of spans: enough to read one 
 
 | To | With spans | With the grammar |
 |---|---|---|
-| say what to look for | a filter on the fields of one span | a pattern over steps, with order, repetition, parallelism, nesting and failure: `tool.edit! -> model -> tool.edit!`, `agent.WebSurfer{6,}`, `_ || _!` |
-| say what should happen | prose, or code | a design, tested against every run with `conforms` |
+| say what to look for | a filter on the fields of one span | a pattern over steps, with order, repetition, parallelism, nesting and failure: `tool.$x! -> model -> tool.$x!`, `agent.WebSurfer{6,}`, `_ || _!` |
+| say what should happen | prose, or code | a design and rules, tested against every run with `check`: `every tool.delete after human.approve` |
 | decide that two runs are the same | compare lists of span names, losing parallelism and nesting | abstract the expressions, keeping names or only actors and folding loops; equal expressions are one variant |
 | compare logs from two frameworks | two parsers | both read into one grammar |
 | reproduce a figure | a notebook of plotting code | a JSON spec whose every number is defined over the expressions |
@@ -33,11 +33,11 @@ Because runs, designs and queries are expressions, what is done to them has stat
 
 ## Do I have to change how my agent logs?
 
-No. tracegram reads OpenTelemetry (GenAI and OpenInference), LangSmith, Langfuse, the OpenAI Agents SDK, Inspect AI `.eval` logs, OpenAI, Anthropic and Gemini transcripts, Claude Code and Codex sessions, ATIF, SWE-agent and OpenHands trajectories as they are. For any other records, a `trace` mapping names the field for the run, the actor, the step's name, its time and whether it failed. See [Standards](standards.md) and [Data](data.md).
+No. tracegram reads OpenTelemetry (GenAI and OpenInference), LangSmith, Langfuse, the OpenAI Agents SDK, Inspect AI `.eval` logs, OpenAI, Anthropic and Gemini transcripts, Claude Code and Codex sessions, ATIF, SWE-agent and OpenHands trajectories as they are. For any other records, a `trace` mapping names the field for the run, the actor, the step's name, the file it touched, its time and whether it failed. See [Standards](standards.md) and [Data](data.md).
 
 ## Does my data leave my machine?
 
-No. The CLI, the Python package and the library run locally, and the [playground](playground.md) reads a dropped file in your browser. Nothing is sent anywhere; only a URL you name in `data` is fetched.
+No. The CLI, the Python package and the library run locally, and the [playground](playground.md) reads a dropped file in your browser. Nothing is sent anywhere; only a URL you name in `data` is fetched. A report holds the structure of each run, never its text; when your records name files, it holds their paths, which `--no-resources` drops.
 
 ## How do I compare two models, prompts or versions?
 
@@ -66,6 +66,14 @@ Yes. Specs are small JSON with a [schema](https://cdn.jsdelivr.net/npm/tracegram
 ## The views don't show what I need. What now?
 
 Every corpus is six [tables](tables.md) that pandas, Altair, Vega-Lite or ggplot read, and every view compiles to plain Vega that you can edit: `tracegram view.json --vega`. If a view from the literature is missing, [open an issue](https://github.com/sjoerdvink99/tracegram/issues/new?template=feature.yml).
+
+## Is it a guardrail?
+
+No. A policy says what runs should and should not do, and tracegram checks it: over thousands of runs with `check`, in CI by the exit code of `tracegram check`, and before each tool call with `tracegram guard`, which answers a Claude Code hook. Claude Code does the asking or refusing; tracegram never runs or stops an agent itself. See [Your own runs](local.md#guard-a-session).
+
+## How is it different from AgentSpec, Invariant or Cedar?
+
+Those are languages to enforce rules on single actions of an agent. A tracegram policy also holds a design, the shape of every run allowed, which people read as a railroad [diagram](views.md#diagram); its rules relate steps across parallel branches and nested sub-agents; and the same policy is checked over a corpus, drawn in a view, run in CI and checked before a tool call. A query and a policy are the same language as the runs they test.
 
 ## How does it relate to LangSmith, Langfuse or Phoenix?
 

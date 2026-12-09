@@ -7,7 +7,7 @@ Real use cases on real data, each built on the public API only.
 | `explorer/` | a visual analytics tool in TypeScript with linked views | `npm install && npm run dev` |
 | `node/` | a CI regression report comparing two models | `npm install && npm run report` |
 | `web/` | the library in a plain page, no build step | serve the repository root, open `examples/web/` |
-| `notebooks/` | the grammar, traces, a model comparison, and the [use cases](https://sjoerdvink99.github.io/tracegram/cases/): where runs go wrong, self-repair, agents that collide | `jupyter lab notebooks` |
+| `notebooks/` | the grammar, traces, a model comparison, and the [use cases](https://sjoerdvink99.github.io/tracegram/cases/): where runs go wrong, self-repair, agents that collide, and policies | `jupyter lab notebooks` |
 | `benchmarks/` | compile time, spec size and interaction as a corpus grows, and agreement with pm4py | `make benchmarks` |
 
 Build the library first with `make install` from the repository root.

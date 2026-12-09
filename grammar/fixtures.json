@@ -3,26 +3,36 @@
     "(model -> tool[])* -> model",
     "model.plan(=> task:text[]) -> agent.worker{ (model -> tool[])* -> model }[] -> model.synthesize",
     "model.route -> (agent.billing | agent.tech | model.answer)",
-    "model.a || model.b || model.c -> code.merge",
+    "(model.a || model.b || model.c) -> code.merge",
     "model.answer[5] -> code.vote",
     "model -> tool.summarize{ model }! -> model",
     "(model -> tool!){3,}",
     "model{2,4} -> tool? -> human.approve?",
     "tool.search(query:text, k => hit:doc[])",
-    "_* -> (tool | agent{ _* })[]",
+    "... -> (tool | agent{ ... })[]",
     "model{100000}",
     "model[0] -> tool{2,}",
     "tool[1,] -> model[2,4] -> code.vote",
     "(tool.a || tool.b)[2]",
-    "agent{ model }[0,3] -> model{2}[3]"
+    "agent{ model }[0,3] -> model{2}[3]",
+    "model.plan -> ... -> model.plan",
+    "~tool.delete* -> human.approve -> tool.delete",
+    "tool.Edit@\"src/app.ts\"! -> model -> tool.Read@\"src/app.ts\"",
+    "tool.$x! -> model -> tool.$x!",
+    "tool.edit@$f || tool.edit@$f",
+    "(model -> tool) | human",
+    "tool.read@notes",
+    "model -> (...)* -> tool",
+    "tool.read@\"\\ud800 é\""
   ],
   "canonical": [
     ["model{0,1} -> tool{0,}", "model? -> tool*"],
-    ["(model || tool) -> code", "model || tool -> code"],
+    ["((model || tool)) -> code", "(model || tool) -> code"],
     ["((model -> tool)) -> code", "model -> tool -> code"],
     ["agent{ model }{2}", "agent{ model }{2}"],
     ["model[0,] -> tool[2,2]", "model[] -> tool[2]"],
-    ["tool{1,} -> tool[1,]", "tool+ -> tool[1,]"]
+    ["tool{1,} -> tool[1,]", "tool+ -> tool[1,]"],
+    ["tool.read@\"notes\"", "tool.read@notes"]
   ],
   "errors": [
     "model ->",
@@ -43,7 +53,24 @@
     "model[3,1]",
     "model[,2]",
     "model{}",
-    "model[1,2,3]"
+    "model[1,2,3]",
+    "model -> tool || code",
+    "model.route -> agent.a | agent.b",
+    "tool.a || tool.b | tool.c",
+    "~(model -> tool)",
+    "~_",
+    "...*",
+    "...{2}",
+    "tool@\"$x\"",
+    "tool@\"open",
+    "tool@\"bad \\q\"",
+    "every tool after human",
+    "model & tool",
+    "no tool",
+    "tool.$",
+    "tool@",
+    "~...",
+    "tool@\"\""
   ],
   "conforms": [
     ["model -> tool -> model -> (tool.a || tool.b) -> model", "(model -> tool[])* -> model", true],
@@ -75,20 +102,52 @@
     ["tool.a || tool.a || tool.b || tool.b", "(tool.a || tool.b)[2]", true],
     ["tool.a || tool.b || tool.b", "(tool.a || tool.b)[2]", false],
     ["tool.a || tool.a || tool.b || tool.b || tool.b", "(tool.a || tool.b[1,2])[2]", true],
-    ["tool.a || tool.b || code", "(tool.a || tool.b | tool.c) || code", true],
+    ["tool.a || tool.b || code", "((tool.a || tool.b) | tool.c) || code", true],
     ["code", "(tool.a || tool.b)? || code", true],
     ["tool.a || code", "(tool.a || tool.b)? || code", false],
     ["tool.a || tool.b || code", "(tool.a || tool.b)? || code", true],
     ["model -> tool", "(model -> tool) || code[]", true],
     ["tool.a || tool.a || tool.a || tool.a || tool.b || tool.b || tool.b || tool.b", "(tool.a || tool.b)[2,][2,]", true],
-    ["tool.a || tool.a || tool.a || tool.b || tool.b || tool.b", "(tool.a || tool.b)[2,][2,]", false]
+    ["tool.a || tool.a || tool.a || tool.b || tool.b || tool.b", "(tool.a || tool.b)[2,][2,]", false],
+    ["tool.a || tool.b", "_{1}", false],
+    ["tool.a || tool.b", "_ || _", true],
+    ["agent{ model -> tool }", "_", true],
+    ["model -> (tool.a || tool.b) -> model", "...", true],
+    ["model -> (tool.a || tool.b) -> model", "model -> ...", true],
+    ["model -> (tool.a || tool.b) -> model", "model -> _* -> model", false],
+    ["model -> (tool.a || tool.b) -> model", "model -> ... -> model", true],
+    ["tool.a || tool.b || tool.c", "tool.a || ...", true],
+    ["tool.b || tool.c", "tool.a || ...", false],
+    ["model -> tool.read -> model", "~tool.delete*", true],
+    ["model -> tool.delete -> model", "~tool.delete*", false],
+    ["tool.read!", "~tool!", false],
+    ["tool.read", "~tool!", true],
+    ["model!", "~tool!", true],
+    ["agent{ model -> tool }", "~agent{ model }", true],
+    ["agent{ model }", "~agent{ model }", false],
+    ["tool.edit@a", "tool.edit", true],
+    ["tool.edit@a", "tool.edit@a", true],
+    ["tool.edit@a", "tool.edit@b", false],
+    ["tool.edit", "tool.edit@a", false],
+    ["tool.edit@\"src/a.ts\"", "tool@\"src/a.ts\"", true],
+    ["tool.read@a -> tool.edit@a", "tool.read@$f -> tool.edit@$f", true],
+    ["tool.read@a -> tool.edit@b", "tool.read@$f -> tool.edit@$f", false],
+    ["tool.grep! -> model -> tool.grep!", "tool.$x! -> model -> tool.$x!", true],
+    ["tool.grep! -> model -> tool.ls!", "tool.$x! -> model -> tool.$x!", false],
+    ["model", "tool.$x* -> model", true],
+    ["model -> tool.x", "... -> tool.$x", true],
+    ["model -> (tool.x || tool.y)", "model -> (tool.$x || ...)", true]
   ],
   "find": [
     ["model -> agent{ model -> tool! -> model -> tool! -> model -> tool! } -> model", "(model -> tool!){3,}", ["(model -> tool!){3}"]],
     ["model -> tool.x -> model", "tool -> _", ["tool.x -> model"]],
     ["model -> tool! -> model -> tool -> model -> tool! -> model -> tool", "tool! -> model -> tool", ["tool! -> model -> tool", "tool! -> model -> tool"]],
-    ["model -> tool.read || tool.grep", "tool.grep", ["tool.grep"]],
-    ["model -> (tool || tool || tool) -> model", "tool[2,]", ["tool[3]"]]
+    ["model -> (tool.read || tool.grep)", "tool.grep", ["tool.grep"]],
+    ["model -> (tool || tool || tool) -> model", "tool[2,]", ["tool[3]"]],
+    ["model -> tool! -> model -> tool -> model", "_! -> ...", ["tool! -> model -> tool -> model"]],
+    ["model -> tool.grep! -> model -> tool.grep! -> model -> tool.ls!", "tool.$x! -> model -> tool.$x!", ["tool.grep! -> model -> tool.grep!"]],
+    ["model -> tool.edit@a -> model -> tool.edit@b", "tool.edit@b", ["tool.edit@b"]],
+    ["model -> tool.delete -> human -> tool.delete", "~human -> tool.delete", ["model -> tool.delete"]]
   ],
   "fold": [
     ["model -> tool -> model -> tool -> model", "(model -> tool){2} -> model"],
@@ -97,14 +156,42 @@
     ["model -> model -> model -> tool -> model -> model -> model -> tool", "(model{3} -> tool){2}"]
   ],
   "abstract": [
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "full", "count", "model -> tool.read(q => r) -> model -> tool.grep! || tool.read -> model"],
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "names", "count", "model -> tool.read -> model -> tool.grep! || tool.read -> model"],
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "actors", "count", "model -> tool -> model -> tool! || tool -> model"],
+    [
+      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
+      "full",
+      "count",
+      "model -> tool.read(q => r) -> model -> (tool.grep! || tool.read) -> model"
+    ],
+    [
+      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
+      "names",
+      "count",
+      "model -> tool.read -> model -> (tool.grep! || tool.read) -> model"
+    ],
+    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "actors", "count", "model -> tool -> model -> (tool! || tool) -> model"],
     ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "actors", "fold", "(model -> tool[])+ -> model"],
-    ["human.user -> agent.orchestrator{ model -> agent.researcher{ model -> tool.search -> model } -> agent.writer{ model -> tool.draft! -> model -> tool.draft -> model } -> model } -> human.user", "actors", "fold", "human -> agent{ model -> agent{ (model -> tool)+ -> model }+ -> model } -> human"],
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "names", "fold", "model -> tool.read -> model -> tool.grep! || tool.read -> model"],
+    [
+      "human.user -> agent.orchestrator{ model -> agent.researcher{ model -> tool.search -> model } -> agent.writer{ model -> tool.draft! -> model -> tool.draft -> model } -> model } -> human.user",
+      "actors",
+      "fold",
+      "human -> agent{ model -> agent{ (model -> tool)+ -> model }+ -> model } -> human"
+    ],
+    [
+      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
+      "names",
+      "fold",
+      "model -> tool.read -> model -> (tool.grep! || tool.read) -> model"
+    ],
     ["model -> tool.edit! -> model -> tool.edit! -> model", "actors", "fold", "(model -> tool!)+ -> model"],
-    ["model -> tool.search -> model -> tool.open -> model -> tool.search -> model -> tool.open -> model -> tool.edit", "names", "fold", "(model -> tool.search -> model -> tool.open)+ -> model -> tool.edit"]
+    [
+      "model -> tool.search -> model -> tool.open -> model -> tool.search -> model -> tool.open -> model -> tool.edit",
+      "names",
+      "fold",
+      "(model -> tool.search -> model -> tool.open)+ -> model -> tool.edit"
+    ],
+    ["model -> tool.edit@a -> model -> tool.edit@b -> model", "full", "count", "model -> tool.edit@a -> model -> tool.edit@b -> model"],
+    ["model -> tool.edit@a -> model -> tool.edit@b -> model", "names", "count", "(model -> tool.edit){2} -> model"],
+    ["model -> tool! -> model! -> tool", "actors", "fold", "(model -> tool)+"]
   ],
   "traces": [
     ["model -> tool[2]", 3],
@@ -121,21 +208,102 @@
     ["(tool.a || tool.b)[2]", 4],
     ["model[2,2] -> tool{1}", 3],
     ["model[1,]", null],
-    ["model[2,3]", null]
+    ["model[2,3]", null],
+    ["model -> ...", null],
+    ["~tool", null],
+    ["tool.$x", null],
+    ["tool@$f", null],
+    ["tool.edit@\"src/a.ts\"", 1]
   ],
   "designs": [
-    ["model.plan -> (tool.read(q => r) | agent.worker{ model -> tool.x }) -> model*", "names", "count", "model.plan -> (tool.read | agent.worker{ model -> tool.x }) -> model*"],
+    [
+      "model.plan -> (tool.read(q => r) | agent.worker{ model -> tool.x }) -> model*",
+      "names",
+      "count",
+      "model.plan -> (tool.read | agent.worker{ model -> tool.x }) -> model*"
+    ],
     ["model.plan -> (tool.read(q => r) | agent.worker{ model -> tool.x }) -> model*", "actors", "count", "model -> (tool | agent{ model -> tool }) -> model*"],
     ["(model -> tool.a)* -> (tool.b || tool.c)[2,3] -> human?", "actors", "count", "(model -> tool)* -> tool[2][2,3] -> human?"],
     ["model -> (tool.a || tool.b) -> model -> (tool.a || tool.b!) -> model", "actors", "fold", "(model -> tool[])+ -> model"],
     ["model -> tool[2] -> model -> tool[3] -> model -> tool -> model", "actors", "fold", "(model -> tool[1,3])+ -> model"],
-    ["model -> tool[2] -> model -> tool[3] -> model", "actors", "count", "model -> tool[2] -> model -> tool[3] -> model"]
+    ["model -> tool[2] -> model -> tool[3] -> model", "actors", "count", "model -> tool[2] -> model -> tool[3] -> model"],
+    ["model.plan -> ... -> tool.read@a(q => r)", "names", "count", "model.plan -> ... -> tool.read"],
+    ["(model -> ...)* -> model", "actors", "fold", "(model -> ...)* -> model"]
   ],
   "positions": [
     ["model -> tool! -> model -> tool! -> model", "(model -> tool!){2,}", [[0, 1, 2, 3]]],
     ["model -> agent{ model -> tool -> model } -> model", "tool", [[3]]],
     ["model -> (tool.b || tool.a) -> model", "tool.b", [[2]]],
     ["agent{ tool } -> agent{ tool }", "tool", [[1], [3]]],
-    ["(tool.a || tool.b)[2] -> model", "tool.b", [[2], [3]]]
+    ["(tool.a || tool.b)[2] -> model", "tool.b", [[2], [3]]],
+    ["model -> (tool.a || tool.b) -> model", "...", [[0, 1, 2, 3], [1], [2]]]
+  ],
+  "policies": [
+    "every tool.delete after human.approve",
+    "no tool.send after tool.fetch(=> page:untrusted)",
+    "no (tool! -> model){3,}",
+    "(model -> tool[])* -> model & no tool.Bash! with tool.Bash",
+    "no tool.Edit@$f with tool.Edit@$f",
+    "every tool.edit! before tool.read",
+    "no ... -> tool.delete",
+    "every tool.edit after tool.read@$f"
+  ],
+  "policyErrors": [
+    "every (tool -> model) after human",
+    "no tool -> model after human",
+    "every tool",
+    "every tool after",
+    "tool &",
+    "every tool beside human",
+    "no",
+    "& tool",
+    "every ~_ after tool",
+    "no tool after (human -> model)"
+  ],
+  "check": [
+    ["human.approve -> tool.delete", "every tool.delete after human.approve", []],
+    ["tool.delete -> human.approve", "every tool.delete after human.approve", [["every tool.delete after human.approve", [0]]]],
+    ["human.approve -> (tool.delete || tool.read)", "every tool.delete after human.approve", []],
+    ["human.approve || tool.delete", "every tool.delete after human.approve", [["every tool.delete after human.approve", [1]]]],
+    ["agent.lead{ human.approve -> agent.worker{ tool.delete } }", "every tool.delete after human.approve", []],
+    [
+      "model -> tool.fetch(=> page:untrusted) -> model -> tool.send",
+      "no tool.send after tool.fetch(=> page:untrusted)",
+      [["no tool.send after tool.fetch(=> page:untrusted)", [1, 3]]]
+    ],
+    ["tool.send -> tool.fetch(=> page:untrusted)", "no tool.send after tool.fetch(=> page:untrusted)", []],
+    ["tool.a! -> model -> tool.b! -> model -> tool.c! -> model", "no (tool! -> model){3,}", [["no (tool! -> model){3,}", [0, 1, 2, 3, 4, 5]]]],
+    ["model -> (tool.Bash! || tool.Bash)", "no tool.Bash! with tool.Bash", [["no tool.Bash! with tool.Bash", [1, 2]]]],
+    ["model -> tool.Bash! -> tool.Bash", "no tool.Bash! with tool.Bash", []],
+    ["agent{ tool.Edit@a } || agent{ tool.Edit@a }", "no tool.Edit@$f with tool.Edit@$f", [["no tool.Edit@$f with tool.Edit@$f", [1, 3]]]],
+    ["agent{ tool.Edit@a } || agent{ tool.Edit@b }", "no tool.Edit@$f with tool.Edit@$f", []],
+    ["agent{ tool.Edit@a } -> agent{ tool.Edit@a }", "no tool.Edit@$f with tool.Edit@$f", []],
+    ["model -> tool.edit! -> model -> tool.read", "every tool.edit! before tool.read", []],
+    ["model -> tool.edit! -> model", "every tool.edit! before tool.read", [["every tool.edit! before tool.read", [1]]]],
+    ["agent.a{ tool.x }", "every agent before tool.x", []],
+    ["model -> tool -> model", "(model -> tool[])* -> model", []],
+    ["model -> tool -> tool -> model", "(model -> tool[])* -> model", [["(model -> tool[])* -> model", [2]]]],
+    ["model -> tool", "(model -> tool[])* -> model", [["(model -> tool[])* -> model", []]]],
+    ["tool.x || tool.y", "every tool.x with tool.y", []],
+    ["tool.x -> tool.y", "every tool.x with tool.y", [["every tool.x with tool.y", [0]]]],
+    ["tool.delete", "tool.delete & every tool.delete after human", [["every tool.delete after human", [0]]]],
+    ["tool.write -> tool.read", "no tool.write before tool.read", [["no tool.write before tool.read", [0, 1]]]],
+    ["human -> tool", "every (tool) after human", []],
+    ["tool.read@a -> tool.edit@a", "every tool.edit after tool.read@$f", []],
+    ["tool.read@a -> tool.edit@b", "every tool.edit after tool.read@$f", []],
+    ["tool.edit@a", "every tool.edit after tool.read@$f", [["every tool.edit after tool.read@$f", [0]]]],
+    ["tool.read@a -> tool.edit@b", "every tool.edit@$f after tool.read@$f", [["every tool.edit@$f after tool.read@$f", [1]]]],
+    ["tool.read@a -> tool.edit@a -> tool.edit@b", "every tool.edit@$f after tool.read@$f", [["every tool.edit@$f after tool.read@$f", [2]]]],
+    ["(tool.edit@a || tool.read@a) -> tool.edit@b", "no tool.edit@$f with tool.read@$f", [["no tool.edit@$f with tool.read@$f", [0, 1]]]]
+  ],
+  "partial": [
+    ["model -> tool", "(model -> tool[])* -> model", []],
+    ["model -> tool -> tool", "(model -> tool[])* -> model", [["(model -> tool[])* -> model", [2]]]],
+    ["model -> tool.edit!", "every tool.edit! before tool.read", []],
+    ["tool.delete", "every tool.delete after human.approve", [["every tool.delete after human.approve", [0]]]],
+    ["model -> tool.Bash! -> model -> tool.Bash! -> model -> tool.Bash!", "no (tool.Bash! -> model){2,}", [["no (tool.Bash! -> model){2,}", [1, 2, 3, 4]]]],
+    ["human -> model", "human -> model -> tool -> model", []],
+    ["human -> tool", "human -> model -> tool -> model", [["human -> model -> tool -> model", [1]]]],
+    ["tool.x", "every tool.x with tool.y", []]
   ]
 }

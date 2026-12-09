@@ -2,6 +2,7 @@ import type { Level, Loops } from "./grammar/abstract";
 import type { Actor } from "./grammar/ast";
 
 export type Expression = string;
+export type PolicyText = string;
 export type Color = string;
 export type Count = number;
 export type Size = number;
@@ -133,6 +134,7 @@ export interface Mapping {
   parent?: FieldName;
   actor?: FieldName | ActorChannel;
   name?: FieldName | NameChannel;
+  resource?: FieldName;
   failed?: FieldName | FailedChannel;
   start?: FieldName | TimeChannel;
   end?: FieldName | TimeChannel;
@@ -191,16 +193,19 @@ export interface Sourced {
 export interface TimelineSpec extends UnitBase, Sourced {
   mark: "timeline";
   filter?: ParamRef;
+  policy?: PolicyText;
   lanes?: "step" | "agent";
 }
 
 export interface HandoffsSpec extends UnitBase, Sourced {
   mark: "handoffs";
   filter?: ParamRef;
+  policy?: PolicyText;
 }
 
 export interface CorpusSpec extends UnitBase, Sourced {
   filter?: ParamRef;
+  policy?: PolicyText;
 }
 
 export interface LeveledSpec extends CorpusSpec {

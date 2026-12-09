@@ -39,6 +39,7 @@ class Span:
     end: float | None
     failed: bool
     kind: Kind
+    resource: str | None = None
 
     @property
     def begins(self) -> float:
@@ -157,7 +158,7 @@ class _Tree:
         interval = (start, end) if start is not None and end is not None and end >= start else None
         actor, name = span.kind
         body = self.arranged(kids, depth + 1) if kids else Timed()
-        return timed_step(Step(actor, identifier(name), failed=span.failed), interval, body)
+        return timed_step(Step(actor, identifier(name), failed=span.failed, resource=span.resource), interval, body)
 
 
 def _trace(trace_id: str, spans: list[Span]) -> Trace | None:

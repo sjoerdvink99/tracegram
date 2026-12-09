@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import urllib.request
 from collections import Counter
@@ -11,6 +12,7 @@ TARGET = Path(__file__).parents[2] / "docs" / "assets" / "claude-code.jsonl"
 DATASET = "https://huggingface.co/datasets/trace-commons/agent-traces"
 LISTING = "https://huggingface.co/api/datasets/trace-commons/agent-traces/tree/main/sessions/claude_code"
 MODEL = '"model": "claude-'
+ABSOLUTE = re.compile(r"[A-Za-z]:[\\/]|[\\/~]")
 
 
 def fetch(url: str) -> bytes:
@@ -41,6 +43,8 @@ def steps(run: tracegram.Trace) -> list[dict]:
         event = {"session": run.id[:8], "actor": step.actor}
         if step.name:
             event["name"] = step.name
+        if step.resource and not ABSOLUTE.match(step.resource):
+            event["file"] = step.resource
         event["start"], event["end"] = start, end
         if step.failed:
             event["failed"] = True

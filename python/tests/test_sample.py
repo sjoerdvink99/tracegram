@@ -14,8 +14,8 @@ def test_samples_conform_to_their_spec():
     "spec",
     [
         "(tool.a || tool.b)[1,3] -> model",
-        "model[0,2] || tool -> code",
-        "(tool.a || tool.b | tool.c) || code[]",
+        "(model[0,2] || tool) -> code",
+        "((tool.a || tool.b) | tool.c) || code[]",
         "((model -> tool)? || human)[] -> model",
         "agent{ model[1,] -> tool* }[2,] || code?",
     ],

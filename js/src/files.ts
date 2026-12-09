@@ -47,6 +47,26 @@ async function fetched(url: string): Promise<Buffer> {
 const decoded = (content: Buffer): unknown[] =>
   content.length >= 4 && content.readUInt32LE(0) === LOCAL ? entries(content).flatMap((text) => parsed(text)) : parsed(content.toString("utf8"));
 
+const SPAN = /^(\d+(?:\.\d+)?)([dh])$/;
+const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{3}|\.\d{6})?)?)?(Z|[+-]\d{2}:\d{2})?$/;
+
+function moment(when: string, now: number): number {
+  const span = SPAN.exec(when);
+  if (span) return now - Number(span[1]) * (span[2] === "d" ? 86_400 : 3_600);
+  const date = DATE.exec(when);
+  const found = date ? Date.parse(date[1] && !date[4] ? `${when}Z` : when) / 1000 : NaN;
+  if (!Number.isFinite(found)) throw new Error(`--since expects a date such as 2026-12-01, or a span such as 7d or 12h, found ${JSON.stringify(when)}`);
+  return found;
+}
+
+export function since(found: TracedRun[], when: string, now: number, untimed: (count: number) => void): TracedRun[] {
+  const from = moment(when, now);
+  const start = (run: TracedRun) => Math.min(...run.time.flatMap((interval) => (interval ? [interval[0]] : [])));
+  const missing = found.filter((run) => !Number.isFinite(start(run))).length;
+  if (missing) untimed(missing);
+  return found.filter((run) => !Number.isFinite(start(run)) || start(run) >= from);
+}
+
 export function unique(earlier: TracedRun[], later: TracedRun[], prefix: string): TracedRun[] {
   const seen = new Set(earlier.map((run) => run.id));
   return later.map((run) => {

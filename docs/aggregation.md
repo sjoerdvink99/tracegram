@@ -19,8 +19,10 @@ Four operations make a trace coarser. Each is a function of the trace, so runs w
 | ---------------------- | ------------------------------------ | ---------------------------------------------------- |
 | drop steps             | `transform` on the records           | leave out navigation commands                        |
 | rename steps           | `trace.name` with a `map`            | `open`, `goto` and `scroll` become `look`            |
-| keep less of each step | `level`: `full`, `names` or `actors` | `tool.read(q => r)` becomes `tool.read`, then `tool` |
+| keep less of each step | `level`: `full`, `names` or `actors` | `tool.read@a(q => r)` becomes `tool.read`, then `tool` |
 | keep less of each loop | `loops`: `count` or `fold`           | `(model -> tool){3}` becomes `(model -> tool)+`      |
+
+Resources (`@`) are kept only at `full`, and only in paths: steps and pairs are labelled by actor, name and signature, so `activities`, `durations`, `transitions` and `graph` never split a step by the file it touched.
 
 Two runs are the same **variant** when their abstracted traces are equal. Equal at `full` means equal at `names`, which means equal at `actors`, and equal with `loops: "count"` means equal with `"fold"`. A coarser variant therefore counts exactly the runs of the finer variants it merges.
 

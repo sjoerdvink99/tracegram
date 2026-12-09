@@ -68,7 +68,7 @@ function runsOf(source: Source): Run[] {
 }
 
 const named = (step: Step, level: Level) =>
-  level === "actors" || !step.name ? step.actor : print({ ...step, sig: level === "full" ? step.sig : null, body: null, failed: false });
+  level === "actors" || !step.name ? step.actor : print({ ...step, resource: null, sig: level === "full" ? step.sig : null, body: null, failed: false });
 const labelled = (step: Step, level: Level) => `${named(step, level)}${step.failed ? "!" : ""}`;
 const flat = (node: Node) => steps(node).map(([step]) => step);
 const path = (run: Run, level: Level, loops: Loops) => sequence(run.node, level, loops).map((token) => print(token));

@@ -1,7 +1,7 @@
 import { append } from "../collections";
 import type { ActorChannel, FailedChannel, Mapping, NameChannel, StepMapping, TimeChannel, TimeUnit } from "../spec";
 import { lookup, term, type Kind } from "./conventions";
-import { category, identifier, instant, isObject, pick, seconds, text, truthy, type Record_ } from "./records";
+import { category, identifier, instant, isObject, pick, resource, seconds, text, truthy, type Record_ } from "./records";
 import type { TracedRun } from "./runs";
 import { build, parent, type Span } from "./spans";
 
@@ -65,6 +65,7 @@ function span(record: Record_, index: number, mapping: StepMapping): Span {
     end: mapping.end === undefined ? start : moment(record, mapping.end),
     failed: mapping.failed !== undefined && failure(record, mapping.failed),
     kind: kind(record, mapping.actor, name),
+    resource: resource(value(mapping.resource)),
   };
 }
 

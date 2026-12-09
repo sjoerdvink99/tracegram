@@ -32,6 +32,7 @@ Every view also takes:
 | `config` | | colours, font and sizes, see [Config](#config) |
 | `tooltip` | `true` | the fields its tooltips show, see [Tooltips](#tooltips) |
 | `highlight` | none | an expression, or a selection `{ "param": name }`: what it matches is emphasised and the rest is dimmed |
+| `policy` | none | a [policy](grammar.md#policies), on every view but `diagram`: the steps of runs that break it are emphasised, as a `highlight` emphasises a match; a view takes `policy` or an expression `highlight`, not both |
 | `params` | none | the selections the view makes, see [Selections](interaction.md#selections) |
 
 ## diagram
@@ -311,7 +312,7 @@ With two groups of runs, a field shows one value per group, such as `33% → 50%
 | `runs` | runs through the item | corpus marks |
 | `share` | `runs` as a share of the runs in its group | `icicle`, `variants`, `transitions`, `graph`, `sankey`, `activities`, `distribution`, `projection` |
 | `difference` | the change from the first group to the second | corpus marks but `sequences` and `durations` |
-| `matching` | its runs that `highlight` matches | corpus marks, with a `highlight` |
+| `matching` | its runs that `highlight` matches, or that break the `policy` | corpus marks, with a `highlight` or a `policy` |
 | `rate`, `count` | occurrences per run of the group, and in all | `transitions`, `graph`; `rate` also `activities` |
 | `ending` | runs that end here | `icicle` |
 | `steps`, `failed` | steps, and failed steps (`activities`: the share of runs where it failed) | `variants`, `sequences`, `activities`, `projection`; `steps` also `durations` |

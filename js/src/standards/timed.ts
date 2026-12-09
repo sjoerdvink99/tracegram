@@ -1,6 +1,8 @@
-import { EMPTY, parallel, sequence, step, type Actor, type Node, type Step } from "../grammar/ast";
+import { EMPTY, children, parallel, sequence, step, type Actor, type Node, type Step } from "../grammar/ast";
 import { print } from "../grammar/print";
+import { trace } from "../grammar/trace";
 import type { Interval } from "../spec";
+import type { TracedRun } from "./runs";
 
 export type Timed = { node: Node; time: Interval[]; branches: Timed[] };
 
@@ -28,4 +30,15 @@ export function timedParallel(parts: Timed[]): Timed {
   if (!branches.length) return NONE;
   if (branches.length === 1) return branches[0];
   return { node: parallel(branches.map((branch) => branch.node)), time: branches.flatMap((branch) => branch.time), branches };
+}
+
+export function unplaced(run: TracedRun): TracedRun {
+  let at = 0;
+  const rebuild = (node: Node): Timed => {
+    if (node.t !== "step") return (node.t === "par" ? timedParallel : timedSequence)(children(node).map(rebuild));
+    const interval = run.time[at++];
+    return timedStep(node.actor, { name: node.name, sig: node.sig, failed: node.failed }, interval, node.body ? rebuild(node.body) : NONE);
+  };
+  const timed = rebuild(trace(run.process));
+  return { ...run, process: print(timed.node), time: timed.time };
 }

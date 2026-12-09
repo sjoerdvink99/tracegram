@@ -11,10 +11,10 @@ import traitlets
 from . import engine
 from .abstract import LOOPS, check
 from .corpus import Corpus, Diff
-from .parser import parse
+from .parser import parse, parse_policy
 from .standards import read
 from .standards.records import Records, is_url, records
-from .syntax import Node
+from .syntax import Node, Policy, policy_text
 from .trace import Trace, trace, walk
 
 STATIC = Path(__file__).parent / "static"
@@ -140,8 +140,11 @@ def icicle(
     title: str | None = None,
     height: int = 380,
     select: str | None = "click",
+    policy: Policy | str | None = None,
 ) -> Chart:
-    return _corpus("icicle", data, title, select, level=level, loops=loops, highlight=highlight, height=height)
+    return _corpus(
+        "icicle", data, title, select, level=level, loops=loops, highlight=highlight, policy=policy, height=height
+    )
 
 
 def variants(
@@ -152,8 +155,11 @@ def variants(
     title: str | None = None,
     limit: int = 12,
     select: str | None = "click",
+    policy: Policy | str | None = None,
 ) -> Chart:
-    return _corpus("variants", data, title, select, level=level, loops=loops, highlight=highlight, limit=limit)
+    return _corpus(
+        "variants", data, title, select, level=level, loops=loops, highlight=highlight, policy=policy, limit=limit
+    )
 
 
 def transitions(
@@ -207,11 +213,21 @@ def sequences(
     limit: int = 50,
     x: str = "step",
     select: str | None = "click",
+    policy: Policy | str | None = None,
 ) -> Chart:
     if x not in AXES:
         raise ValueError(f"x must be one of {', '.join(AXES)}")
+    options = {"x": x}
     return _corpus(
-        "sequences", data, title, select, highlight=highlight, options={"x": x}, timed=x == "time", limit=limit
+        "sequences",
+        data,
+        title,
+        select,
+        highlight=highlight,
+        policy=policy,
+        options=options,
+        timed=x == "time",
+        limit=limit,
     )
 
 
@@ -221,6 +237,7 @@ def distribution(
     highlight: Node | str | None = None,
     title: str | None = None,
     select: str | None = "click",
+    policy: Policy | str | None = None,
 ) -> Chart:
     if measure not in MEASURES:
         raise ValueError(f"measure must be one of {', '.join(MEASURES)}")
@@ -230,6 +247,7 @@ def distribution(
         title,
         select,
         highlight=highlight,
+        policy=policy,
         options={"measure": measure},
         timed=measure == "duration",
     )
@@ -253,8 +271,11 @@ def projection(
     title: str | None = None,
     height: int = 300,
     select: str | None = "click",
+    policy: Policy | str | None = None,
 ) -> Chart:
-    return _corpus("projection", data, title, select, level=level, loops=loops, highlight=highlight, height=height)
+    return _corpus(
+        "projection", data, title, select, level=level, loops=loops, highlight=highlight, policy=policy, height=height
+    )
 
 
 MARKS = {
@@ -289,6 +310,7 @@ def _corpus(
     loops: str | None = None,
     count: str | None = None,
     highlight: Node | str | None = None,
+    policy: Policy | str | None = None,
     options: Mapping[str, str] | None = None,
     timed: bool = False,
     **counts: int,
@@ -308,19 +330,28 @@ def _corpus(
         spec["loops"] = loops
     if count is not None and count != COUNTS[1]:
         spec["count"] = count
+    if highlight is not None and policy is not None:
+        raise ValueError("a chart marks either a highlight or a policy, not both")
     if highlight is not None:
         spec["highlight"] = str(parse(highlight))
+    if policy is not None:
+        spec["policy"] = policy_text(parse_policy(policy))
     if select is not None:
         if select not in EVENTS:
             raise ValueError(f"select must be one of {', '.join(EVENTS)}, or None")
         spec["params"] = [{"name": SELECTED, "select": select}]
-        if highlight is None and mark != "icicle":
+        if highlight is None and policy is None and mark != "icicle":
             spec["highlight"] = {"param": SELECTED}
     whole = {**source, "spec": spec} if "facet" in source else {**spec, **source}
     return Chart(_spec({**whole, "width": "container"}, title))
 
 
-def report(data: Records | Corpus | Diff, trace: Mapping | None = None, title: str | None = None) -> Chart:
+def report(
+    data: Records | Corpus | Diff,
+    trace: Mapping | None = None,
+    title: str | None = None,
+    policy: Policy | str | None = None,
+) -> Chart:
     if isinstance(data, (str, Path)) and Path(data).expanduser().is_dir():
         data = Corpus(read(data, trace))
     elif trace is not None and isinstance(data, (Corpus, Diff)):
@@ -333,7 +364,8 @@ def report(data: Records | Corpus | Diff, trace: Mapping | None = None, title: s
         values = list(records(data))
         timed = _timed(read(values, trace))
         source = {"data": {"values": values}, **({"trace": dict(trace)} if trace else {})}
-    views = [*REPORT["views"], *([REPORT["timed"]] if timed else [])]
+    marked = [{**REPORT["policy"], "policy": policy_text(parse_policy(policy))}] if policy is not None else []
+    views = [*marked, *REPORT["views"], *([REPORT["timed"]] if timed else [])]
     return Chart(_spec({**source, "vconcat": views, "width": "container"}, title))
 
 

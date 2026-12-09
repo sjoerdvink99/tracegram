@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import mappings from "../../grammar/mappings.json";
 import cases from "../../grammar/standards.json";
 import { fold, print, read, SpecError, trace, type Format, type Mapping, type TracedRun } from "../src";
+import { unplaced } from "../src/standards/timed";
 
 const folded = (runs: TracedRun[]) => runs.map((run) => print(fold(trace(run.process))));
 
@@ -45,5 +46,27 @@ describe("mapping fixtures", () => {
 
   it.each(mappings.invalid.map((each) => [each.reason, each] as const))("rejects %s", (_, each) => {
     expect(() => read([], each.trace as Mapping)).toThrow(each.trace !== null && typeof each.trace === "object" ? SpecError : TypeError);
+  });
+});
+
+describe("resources", () => {
+  it("are dropped without moving a time to another step", () => {
+    const run: TracedRun = {
+      id: "r",
+      process: "tool.a@z || tool.a!",
+      time: [
+        [0, 1],
+        [5, 6],
+      ],
+    };
+    expect(trace(run.process)).toMatchObject({ items: [{ failed: true }, { resource: "z" }] });
+    expect(unplaced(run)).toEqual({
+      id: "r",
+      process: "tool.a || tool.a!",
+      time: [
+        [5, 6],
+        [0, 1],
+      ],
+    });
   });
 });

@@ -6,15 +6,16 @@ abstract: >-
   tracegram is a formal grammar of LLM agent processes, with declarative views
   compiled to Vega. Every run of an agent becomes an expression over typed
   actors with sequence, parallelism, choice, repetition, nested contexts and
-  failure, and the same syntax writes down designs and queries. A JSON view spec
-  maps the records agents already log, in OpenTelemetry and other standards or
-  in any shape, to those expressions, abstracts and aggregates corpora of runs
-  with defined units, and compiles one of thirteen views to Vega.
+  failure, and the same syntax writes down designs, queries and policies that
+  runs are checked against. A JSON view spec maps the records agents already
+  log, in OpenTelemetry and other standards or in any shape, to those
+  expressions, abstracts and aggregates corpora of runs with defined units, and
+  compiles one of thirteen views to Vega.
 authors:
   - family-names: Vink
     given-names: Sjoerd
-version: 0.1.0
-date-released: 2026-11-26
+version: 0.2.0
+date-released: 2026-12-09
 license: MIT
 url: https://sjoerdvink99.github.io/tracegram/
 repository-code: https://github.com/sjoerdvink99/tracegram

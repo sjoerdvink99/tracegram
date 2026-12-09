@@ -1,6 +1,6 @@
 {
   "name": "tracegram",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A grammar of agent processes, with declarative views compiled to Vega.",
   "license": "MIT",
   "author": "Sjoerd Vink",

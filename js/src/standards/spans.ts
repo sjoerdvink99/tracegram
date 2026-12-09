@@ -5,7 +5,17 @@ import { MICROSECONDS, READ_DEPTH, either, first, identifier, isObject, list, ma
 import { run, type TracedRun } from "./runs";
 import { timedParallel, timedSequence, timedStep, type Timed } from "./timed";
 
-export type Span = { id: string; parent: string | null; trace: string; title: string; start: number | null; end: number | null; failed: boolean; kind: Kind };
+export type Span = {
+  id: string;
+  parent: string | null;
+  trace: string;
+  title: string;
+  start: number | null;
+  end: number | null;
+  failed: boolean;
+  kind: Kind;
+  resource?: string | null;
+};
 
 const NAMED = ["tool", "agent", "code"];
 
@@ -256,7 +266,7 @@ function tree(id: string, spans: Span[]): TracedRun | null {
     if (!each.kind || (each.kind.actor === "code" && kids.length)) return arranged(kids, depth);
     const interval = each.start !== null && each.end !== null && each.end >= each.start ? ([each.start, each.end] as [number, number]) : null;
     const body = kids.length ? arranged(kids, depth + 1) : undefined;
-    return timedStep(each.kind.actor, { name: identifier(each.kind.name), failed: each.failed }, interval, body);
+    return timedStep(each.kind.actor, { name: identifier(each.kind.name), resource: each.resource ?? null, failed: each.failed }, interval, body);
   };
   let process = arranged(children.get(null) ?? [], 0);
   for (let rest = spans.filter((each) => !visited.has(each)); rest.length; rest = spans.filter((each) => !visited.has(each))) {

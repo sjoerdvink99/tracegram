@@ -191,6 +191,16 @@ runs.conformance("(human -> model -> (tool -> model)*)+ -> (human | tool.transfe
 runs.find("(tool! -> model){2,}")
 ```
 
+A policy says what every run must keep. `check` lists every violation, and the same policy runs from the command line, where it fails a CI job when a run breaks it:
+
+```python
+runs.check("every tool.cancel_reservation after human & no (tool! -> model){3,}")
+```
+
+```bash
+tracegram check runs.jsonl --policy "every tool.cancel_reservation after human"
+```
+
 ## Figures for papers
 
 A figure is the compiled Vega spec, rendered the same everywhere. Set its `width` to your column and `config.font` to the paper's font, then save it:
@@ -213,7 +223,7 @@ Claude Code and other agents can write and render views for you. Install the [Ag
 /plugin install tracegram --marketplace sjoerdvink99/tracegram
 ```
 
-On Claude Code before 2.1.275, run `/plugin marketplace add sjoerdvink99/tracegram`, then `/plugin install tracegram@tracegram`. Then ask: *"compare my last ten Claude Code sessions with tracegram"*. For other agents, copy [`skills/tracegram`](https://github.com/sjoerdvink99/tracegram/tree/main/skills/tracegram) into their skills folder, or point them at [`llms.txt`](llms.txt).
+On Claude Code before 2.1.275, run `/plugin marketplace add sjoerdvink99/tracegram`, then `/plugin install tracegram@tracegram`. Then ask: *"compare my last ten Claude Code sessions with tracegram"*, or run `/tracegram:sessions` for a report on the project you are in. [Your own runs](local.md) covers your sessions, policies and the guard. For other agents, copy [`skills/tracegram`](https://github.com/sjoerdvink99/tracegram/tree/main/skills/tracegram) into their skills folder, or point them at [`llms.txt`](llms.txt).
 
 ## Next
 

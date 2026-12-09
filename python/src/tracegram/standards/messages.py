@@ -9,7 +9,20 @@ from dataclasses import dataclass, field
 from ..syntax import EMPTY, Step
 from ..trace import Trace, is_ground, timing
 from .conventions import MESSAGES
-from .records import READ_DEPTH, Records, dicts, first, identifier, instant, integer, listed, mapping, records, text
+from .records import (
+    READ_DEPTH,
+    Records,
+    dicts,
+    first,
+    identifier,
+    instant,
+    integer,
+    listed,
+    mapping,
+    records,
+    resource,
+    text,
+)
 from .timed import Timed, timed_parallel, timed_sequence, timed_step
 
 ROLES: dict[str, str] = MESSAGES["roles"]
@@ -17,6 +30,7 @@ HOSTED = set(MESSAGES["hosted"])
 CALLS = set(MESSAGES["calls"])
 INJECTED = tuple(MESSAGES["injected"])
 SUBAGENTS = set(MESSAGES["subagents"])
+RESOURCES = tuple(MESSAGES["resources"])
 INVOKED = {"function_call", "custom_tool_call"}
 RETURNED = {"function_call_output", "custom_tool_call_output"}
 ITEMS = {"message", "reasoning", *INVOKED, *RETURNED, *HOSTED}
@@ -32,6 +46,7 @@ class Call:
     bodies: list[Transcript] = field(default_factory=list)
     failed: bool = False
     end: float | None = None
+    resource: str | None = None
 
 
 @dataclass
@@ -145,7 +160,7 @@ def _session(lines: list[dict], threads: dict, links: dict, delegated: bool, dep
         if line["type"] == "user":
             _user(message, transcript, at, spoken=not delegated)
             continue
-        calls = _calls(message, at)
+        calls = _calls(message, at, text(line.get("cwd")))
         for call, block in _delegations(message, calls):
             call.actor, call.name = "agent", mapping(block.get("input")).get("subagent_type")
             thread = threads.get(links.get(call.id or ""), [])
@@ -190,7 +205,7 @@ def _process(transcript: Transcript, depth: int) -> Timed:
 def _call(call: Call, depth: int) -> Timed:
     bodies = call.bodies if depth < READ_DEPTH else []
     body = timed_parallel(_process(each, depth + 1) for each in bodies)
-    step = Step(call.actor, identifier(call.name), failed=call.failed)
+    step = Step(call.actor, identifier(call.name), failed=call.failed, resource=call.resource)
     return timed_step(step, _interval(call.start, first(call.end, call.start)), body)
 
 
@@ -288,7 +303,8 @@ def _read(message: dict, transcript: Transcript, at: float | None) -> None:
         transcript.model([Call(call, name, at, failed=message.get("status") == "failed")], merge=True, at=at)
     elif kind in INVOKED:
         call = text(first(message.get("call_id"), message.get("id")))
-        transcript.model([Call(call, message.get("name"), at)], merge=True, at=at)
+        found = Call(call, message.get("name"), at, resource=resource_of(message.get("arguments")))
+        transcript.model([found], merge=True, at=at)
     elif kind in RETURNED:
         transcript.result(text(message.get("call_id")), _exited(message.get("output")), at)
     elif kind == "reasoning":
@@ -316,29 +332,49 @@ def _exited(output) -> bool:
     return integer(code) not in (None, 0)
 
 
-def _calls(message: dict, at: float | None) -> list[Call]:
+def resource_of(arguments, base: str | None = None) -> str | None:
+    try:
+        fields = json.loads(arguments) if isinstance(arguments, str) else arguments
+    except json.JSONDecodeError:
+        return None
+    found = next((value for key in RESOURCES if isinstance(value := mapping(fields).get(key), str) and value), None)
+    if found is None:
+        return None
+    if base is None or not found.startswith((f"{base}/", f"{base}\\")):
+        return resource(found)
+    return resource(found[len(base) + 1 :].replace("\\", "/"))
+
+
+def _calls(message: dict, at: float | None, base: str | None = None) -> list[Call]:
     calls = []
     for call in dicts(listed(message.get("tool_calls"))):
         function = call.get("function")
         name = first(mapping(function).get("name"), function if isinstance(function, str) else None, call.get("name"))
-        calls.append(Call(text(call.get("id")), name, at))
+        arguments = first(mapping(function).get("arguments"), call.get("arguments"))
+        calls.append(Call(text(call.get("id")), name, at, resource=resource_of(arguments, base)))
     legacy = message.get("function_call")
     if isinstance(legacy, dict):
-        calls.append(Call(text(legacy.get("name")), legacy.get("name"), at))
+        calls.append(
+            Call(text(legacy.get("name")), legacy.get("name"), at, resource=resource_of(legacy.get("arguments"), base))
+        )
     for block in _blocks(message):
         gemini, bedrock = block.get("functionCall"), block.get("toolUse")
         if text(block.get("type")) in CALLS:
-            calls.append(Call(text(block.get("id")), block.get("name"), at))
+            calls.append(
+                Call(text(block.get("id")), block.get("name"), at, resource=resource_of(block.get("input"), base))
+            )
         elif isinstance(gemini, dict):
-            calls.append(Call(text(first(gemini.get("id"), gemini.get("name"))), gemini.get("name"), at))
+            ident = text(first(gemini.get("id"), gemini.get("name")))
+            calls.append(Call(ident, gemini.get("name"), at, resource=resource_of(gemini.get("args"), base)))
         elif isinstance(bedrock, dict):
-            calls.append(Call(text(bedrock.get("toolUseId")), bedrock.get("name"), at))
+            ident = text(bedrock.get("toolUseId"))
+            calls.append(Call(ident, bedrock.get("name"), at, resource=resource_of(bedrock.get("input"), base)))
     return calls
 
 
 def _parts(message: dict, at: float | None) -> list[Call]:
     return [
-        Call(text(part.get("tool_call_id")), part.get("tool_name"), at)
+        Call(text(part.get("tool_call_id")), part.get("tool_name"), at, resource=resource_of(part.get("args")))
         for part in dicts(listed(message.get("parts")))
         if part.get("part_kind") in ("tool-call", "builtin-tool-call")
     ]

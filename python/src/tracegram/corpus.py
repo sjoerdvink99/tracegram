@@ -8,9 +8,10 @@ import pandas as pd
 
 from .abstract import check
 from .display import Displayable
-from .parser import parse
-from .semantics import conforms, find
-from .syntax import Node
+from .parser import parse, parse_policy
+from .policy import check as violations
+from .semantics import find
+from .syntax import Node, Policy
 from .tables import Tables, abstraction, tables
 from .trace import Trace, trace
 
@@ -70,9 +71,18 @@ class Corpus(Displayable):
         kept = self._holding(lambda run: bool(find(run, query)))
         return Corpus([run for index, run in enumerate(self) if index in kept], self.name)
 
-    def conformance(self, spec: Node | str) -> float:
-        spec = parse(spec)
-        return len(self._holding(lambda run: conforms(run, spec))) / _size(self)
+    def check(self, policy: Policy | Node | str) -> pd.DataFrame:
+        parsed = parse_policy(policy)
+        rows = [
+            {"trace": run.id, "clause": found.clause, "steps": found.steps}
+            for run in self
+            for found in violations(run, parsed)
+        ]
+        return pd.DataFrame(rows, columns=pd.Index(["trace", "clause", "steps"]))
+
+    def conformance(self, policy: Policy | Node | str) -> float:
+        parsed = parse_policy(policy)
+        return len(self._holding(lambda run: not violations(run, parsed))) / _size(self)
 
     def _holding(self, test: Callable[[Trace], bool]) -> set[int]:
         full = self.tables.runs["full"].tolist()

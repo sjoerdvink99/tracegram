@@ -21,7 +21,7 @@ export function project(node: Node, level: Level): Node {
     case "step": {
       const body = node.body ? project(node.body, level) : null;
       if (level === "full") return { ...node, body };
-      return { ...node, name: level === "names" ? node.name : null, sig: null, body };
+      return { ...node, name: level === "names" ? node.name : null, resource: null, sig: null, body };
     }
     case "seq":
       return sequence(node.items.map((item) => project(item, level)));
@@ -29,8 +29,10 @@ export function project(node: Node, level: Level): Node {
       return parallel(node.items.map((item) => project(item, level)));
     case "alt":
       return choice(node.items.map((item) => project(item, level)));
-    default:
+    case "repeat":
       return { ...node, node: project(node.node, level) };
+    case "gap":
+      return node;
   }
 }
 
@@ -50,8 +52,10 @@ function foldWith(node: Node, loose: boolean): Node {
       );
     case "alt":
       return choice(node.items.map((item) => foldWith(item, loose)));
-    default:
+    case "repeat":
       return { ...node, node: foldWith(node.node, loose) };
+    case "gap":
+      return node;
   }
 }
 

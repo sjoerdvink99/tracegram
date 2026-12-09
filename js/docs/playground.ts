@@ -9,23 +9,32 @@ const MAGENTIC_ONE = { url: `${ASSETS}magentic-one.jsonl` };
 const SWE_AGENT = { url: `${ASSETS}swe-agent.jsonl` };
 const MAST = { url: `${ASSETS}mast.jsonl` };
 const AIRLINE = { run: "run", actor: "actor", name: "tool", failed: "failed", group: "model" };
-const SESSIONS = { run: "session", actor: "actor", name: "name", start: "start", end: "end", failed: "failed" };
+const SESSIONS = { run: "session", actor: "actor", name: "name", resource: "file", start: "start", end: "end", failed: "failed" };
+const CHANGE =
+  "(tool.book_reservation | tool.cancel_reservation | tool.update_reservation_flights | tool.update_reservation_baggages | tool.update_reservation_passengers | tool.send_certificate)";
 const TEAMS = { run: "task", step: "step", parent: "parent", actor: "actor", name: "name", failed: "failed" };
 
 const EXAMPLES: Record<string, object> = {
   "GPT-4o and Claude 3.5 Sonnet on τ-bench, as a report": { data: TAU_BENCH, trace: AIRLINE, vconcat: layout.views },
   "28 Claude Code sessions, as a report": { data: CLAUDE_CODE, trace: SESSIONS, vconcat: [...layout.views, layout.timed] },
-  "Where Magentic-One runs go wrong": { mark: "sequences", highlight: "_! -> _*", limit: 20, data: MAGENTIC_ONE, trace: TEAMS },
+  "Where Magentic-One runs go wrong": { mark: "sequences", highlight: "_! -> ...", limit: 20, data: MAGENTIC_ONE, trace: TEAMS },
   "How Claude Code repairs a failed edit": {
     mark: "sequences",
-    highlight: "(tool.Edit! | tool.Write!) -> model -> tool.Read -> model -> (tool.Edit | tool.Write)",
+    highlight: "tool.Edit@$f! -> model -> tool.Read@$f -> model -> tool.Edit@$f",
     data: CLAUDE_CODE,
     trace: SESSIONS,
+  },
+  "τ-bench runs that change a booking twice without asking": {
+    mark: "sequences",
+    limit: 30,
+    policy: `no ${CHANGE} -> ~human* -> ${CHANGE}`,
+    data: TAU_BENCH,
+    trace: { run: "run", actor: "actor", name: "tool", failed: "failed", group: { field: "outcome", order: ["fail", "pass"] } },
   },
   "Where Magentic-One agents collide": {
     mark: "sequences",
     limit: 24,
-    highlight: "model.plan -> _* -> model.plan",
+    highlight: "model.plan -> ... -> model.plan",
     data: MAST,
     trace: { run: "run", actor: "actor", name: "name", failed: "failed", group: { field: "alignment", order: ["misaligned", "aligned"] } },
   },

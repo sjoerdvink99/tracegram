@@ -1,6 +1,6 @@
 import { LEVELS, LOOPS } from "./grammar/abstract";
 import { ACTORS, MAX_DEPTH, steps } from "./grammar/ast";
-import { ParseError, parse } from "./grammar/parse";
+import { ParseError, parse, parsePolicy } from "./grammar/parse";
 import { isGround, trace } from "./grammar/trace";
 import { filtered } from "./data/transform";
 import type { Field, Mapping, Spec, Transform } from "./spec";
@@ -22,13 +22,13 @@ type Value = Record<string, unknown>;
 const BASE = ["$schema", "title", "width", "legend", "config"];
 const SOURCED = ["data", "transform", "trace"];
 const UNIT = [...BASE, "mark", "params", "highlight", "tooltip"];
-const CORPUS = [...UNIT, ...SOURCED, "filter"];
+const CORPUS = [...UNIT, ...SOURCED, "filter", "policy"];
 const LEVELED = [...CORPUS, "level"];
 const FOLDING = [...LEVELED, "loops"];
 const KEYS: Record<string, string[]> = {
   diagram: [...UNIT, "process", "fold", "key"],
-  timeline: [...UNIT, ...SOURCED, "filter", "lanes"],
-  handoffs: [...UNIT, ...SOURCED, "filter"],
+  timeline: [...UNIT, ...SOURCED, "filter", "policy", "lanes"],
+  handoffs: [...UNIT, ...SOURCED, "filter", "policy"],
   icicle: [...FOLDING, "focus", "height"],
   variants: [...FOLDING, "limit"],
   transitions: [...LEVELED, "limit", "count"],
@@ -57,7 +57,7 @@ const FIELDS: Record<string, Field[]> = {
   projection: ["runs", "share", "difference", "steps", "failed", "matching"],
 };
 const STEP_MARKS = ["diagram", "timeline", "handoffs"];
-const CHANNELS = ["group", "run", "step", "parent", "actor", "name", "failed", "start", "end"];
+const CHANNELS = ["group", "run", "step", "parent", "actor", "name", "resource", "failed", "start", "end"];
 const UNITS = ["s", "ms", "us", "ns"];
 const TARGET = new RegExp(`^(${ACTORS.join("|")})(\\.[A-Za-z_][A-Za-z0-9_]*)?$`);
 const MAX_GROUPS = 2;
@@ -121,6 +121,15 @@ function expression(value: unknown, path: string, ground = false): void {
     else parse(text);
   } catch (error) {
     fail(path, error instanceof ParseError ? `not a valid expression: ${error.message}` : `not a trace: ${(error as Error).message}`);
+  }
+}
+
+function policy(value: unknown, path: string): void {
+  const text = string(value, path);
+  try {
+    parsePolicy(text);
+  } catch (error) {
+    fail(path, `not a valid policy: ${(error as ParseError).message}`);
   }
 }
 
@@ -287,7 +296,7 @@ function bounded(scope: Scope, key: string, most: number, path: string, what: st
 export function checkMapping(value: unknown, path: string): Mapping {
   if (!isObject(value)) fail(path, `expected an object of channels, found ${describe(value)}`);
   known(value, CHANNELS, path);
-  for (const key of ["run", "step", "parent"]) if (has(value, key)) field(value[key], `${path}.${key}`);
+  for (const key of ["run", "step", "parent", "resource"]) if (has(value, key)) field(value[key], `${path}.${key}`);
   if (has(value, "name")) channel(value.name, `${path}.name`, ["map"], nameMap);
   if (has(value, "group")) channel(value.group, `${path}.group`, ["order"], groupOrder);
   if (has(value, "actor")) channel(value.actor, `${path}.actor`, ["map"], actorMap);
@@ -384,6 +393,8 @@ function unit(value: unknown, path: string, outer: Scope, checked: Set<Value>): 
   if (has(value, "tooltip")) tooltip(value.tooltip, `${path}.tooltip`, FIELDS[mark as string]);
   if (typeof value.highlight === "string") expression(value.highlight, `${path}.highlight`);
   else if (has(value, "highlight")) reference(value.highlight, `${path}.highlight`);
+  if (has(value, "policy")) policy(value.policy, `${path}.policy`);
+  if (has(value, "policy") && has(value, "highlight")) fail(`${path}.policy`, "a view marks either a highlight or a policy, not both");
   if (has(value, "x")) oneOf(value.x, AXES, `${path}.x`);
   if (has(value, "measure")) oneOf(value.measure, MEASURES, `${path}.measure`);
   if (has(value, "filter")) reference(value.filter, `${path}.filter`);

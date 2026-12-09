@@ -7,10 +7,10 @@ from dataclasses import replace
 from ..syntax import ACTORS
 from ..trace import Trace
 from .conventions import term
-from .records import category, identifier, instant, pick, seconds, text
+from .records import category, identifier, instant, pick, resource, seconds, text
 from .spans import Span, build, parent
 
-CHANNELS = ("group", "run", "step", "parent", "actor", "name", "failed", "start", "end")
+CHANNELS = ("group", "run", "step", "parent", "actor", "name", "resource", "failed", "start", "end")
 MAX_GROUPS = 2
 PER_SECOND = {"s": 1.0, "ms": 1e3, "us": 1e6, "ns": 1e9}
 TARGET = re.compile(rf"({'|'.join(ACTORS)})(\.[A-Za-z_][A-Za-z0-9_]*)?")
@@ -19,7 +19,7 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 def check(how: Mapping) -> Mapping:
     _known(how, CHANNELS, "trace")
-    for key in ("run", "step", "parent"):
+    for key in ("run", "step", "parent", "resource"):
         if key in how:
             _named(how[key], key)
     if "name" in how:
@@ -136,6 +136,7 @@ def _span(record: dict, index: int, how: Mapping) -> Span:
         end=_moment(record, how["end"]) if "end" in how else start,
         failed="failed" in how and _failed(record, how["failed"]),
         kind=_kind(record, how["actor"], name),
+        resource=resource(value("resource")),
     )
 
 

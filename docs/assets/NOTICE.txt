@@ -1,6 +1,7 @@
 The event logs in this folder are derived from public datasets. Each keeps the
 structure of every run (who acted, which tool, when, and whether it failed) and
-none of its text. The scripts in examples/data rebuild them.
+none of its text; claude-code.jsonl also keeps the files a step touched, as
+paths inside the session's project. The scripts in examples/data rebuild them.
 
 tau-bench.jsonl
   From tau-bench, https://github.com/sierra-research/tau-bench

@@ -2,7 +2,7 @@
   {
     "standard": "OpenTelemetry GenAI",
     "reader": "otel",
-    "expected": "model -> tool.lookup || tool.search! -> model",
+    "expected": "model -> (tool.lookup || tool.search!) -> model",
     "agent": "copilot",
     "input": [
       {
@@ -517,7 +517,7 @@
   {
     "standard": "OpenAI Chat Completions",
     "reader": "messages",
-    "expected": "human -> model -> tool.fetch || tool.search -> model",
+    "expected": "human -> model -> (tool.fetch || tool.search) -> model",
     "input": [
       {
         "role": "system",
@@ -611,7 +611,7 @@
   {
     "standard": "Anthropic Messages",
     "reader": "messages",
-    "expected": "human -> model -> tool.get_time || tool.get_weather! -> model",
+    "expected": "human -> model -> (tool.get_time || tool.get_weather!) -> model",
     "input": {
       "messages": [
         {
@@ -826,7 +826,7 @@
         }
       }
     ],
-    "expected": "model || tool -> tool._42"
+    "expected": "(model || tool) -> tool._42"
   },
   {
     "standard": "OpenTelemetry: names outside the grammar's alphabet",
@@ -1263,7 +1263,7 @@
         "content": "thanks"
       }
     ],
-    "expected": "human -> model -> tool._5 || tool.read || tool.write -> model -> tool.lookup -> human"
+    "expected": "human -> model -> (tool._5 || tool.read || tool.write) -> model -> tool.lookup -> human"
   },
   {
     "standard": "OpenTelemetry GenAI: memory, planning and exception events",
@@ -1840,9 +1840,193 @@
     ]
   },
   {
+    "standard": "Claude Code, files on Windows",
+    "reader": "claude_code",
+    "expected": "human -> model -> tool.Read@\"src/app.ts\" -> model",
+    "input": [
+      {
+        "type": "user",
+        "uuid": "u1",
+        "sessionId": "w",
+        "cwd": "d:\\repo",
+        "message": { "role": "user", "content": "Read it" },
+        "timestamp": "2026-01-01T00:00:00Z"
+      },
+      {
+        "type": "assistant",
+        "uuid": "a1",
+        "sessionId": "w",
+        "cwd": "d:\\repo",
+        "message": {
+          "id": "m1",
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "id": "t1", "name": "Read", "input": { "file_path": "d:\\repo\\src\\app.ts" } }]
+        },
+        "timestamp": "2026-01-01T00:00:01Z"
+      },
+      {
+        "type": "user",
+        "uuid": "u2",
+        "sessionId": "w",
+        "cwd": "d:\\repo",
+        "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": "x" }] },
+        "timestamp": "2026-01-01T00:00:02Z"
+      },
+      {
+        "type": "assistant",
+        "uuid": "a2",
+        "sessionId": "w",
+        "cwd": "d:\\repo",
+        "message": { "id": "m2", "role": "assistant", "content": [{ "type": "text", "text": "Done" }] },
+        "timestamp": "2026-01-01T00:00:03Z"
+      }
+    ]
+  },
+  {
+    "standard": "Claude Code, files",
+    "reader": "claude_code",
+    "expected": "human -> model -> (tool.Glob@src || tool.Read@\"src/app.ts\") -> model -> tool.Edit@\"src/app.ts\"! -> model -> (tool.Bash || tool.Write@\"./$notes.md\") -> model -> tool.Read@\"/elsewhere/notes.txt\" -> model",
+    "input": [
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "user",
+        "message": { "role": "user", "content": "Fix the build" },
+        "uuid": "u1",
+        "timestamp": "2026-01-01T00:00:00Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "assistant",
+        "message": {
+          "id": "m1",
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "t1", "name": "Read", "input": { "file_path": "/repo/src/app.ts" } },
+            { "type": "tool_use", "id": "t2", "name": "Glob", "input": { "pattern": "*.ts", "path": "/repo/src" } }
+          ]
+        },
+        "uuid": "a1",
+        "timestamp": "2026-01-01T00:00:01Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            { "type": "tool_result", "tool_use_id": "t1", "content": "ok", "is_error": false },
+            { "type": "tool_result", "tool_use_id": "t2", "content": "ok", "is_error": false }
+          ]
+        },
+        "uuid": "u2",
+        "timestamp": "2026-01-01T00:00:02Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "assistant",
+        "message": {
+          "id": "m2",
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "id": "t3", "name": "Edit", "input": { "file_path": "/repo/src/app.ts", "old_string": "a", "new_string": "b" } }]
+        },
+        "uuid": "a2",
+        "timestamp": "2026-01-01T00:00:03Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "user",
+        "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t3", "content": "ok", "is_error": true }] },
+        "uuid": "u3",
+        "timestamp": "2026-01-01T00:00:04Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "assistant",
+        "message": {
+          "id": "m3",
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "t4", "name": "Write", "input": { "file_path": "/repo/$notes.md", "content": "x" } },
+            { "type": "tool_use", "id": "t5", "name": "Bash", "input": { "command": "npm test" } }
+          ]
+        },
+        "uuid": "a3",
+        "timestamp": "2026-01-01T00:00:05Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            { "type": "tool_result", "tool_use_id": "t4", "content": "ok", "is_error": false },
+            { "type": "tool_result", "tool_use_id": "t5", "content": "ok", "is_error": false }
+          ]
+        },
+        "uuid": "u4",
+        "timestamp": "2026-01-01T00:00:06Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "assistant",
+        "message": {
+          "id": "m4",
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "id": "t6", "name": "Read", "input": { "file_path": "/elsewhere/notes.txt" } }]
+        },
+        "uuid": "a4",
+        "timestamp": "2026-01-01T00:00:07Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "user",
+        "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t6", "content": "ok", "is_error": false }] },
+        "uuid": "u5",
+        "timestamp": "2026-01-01T00:00:08Z"
+      },
+      {
+        "parentUuid": null,
+        "isSidechain": false,
+        "cwd": "/repo",
+        "sessionId": "files",
+        "type": "assistant",
+        "message": { "id": "m5", "role": "assistant", "content": [{ "type": "text", "text": "Done" }] },
+        "uuid": "a5",
+        "timestamp": "2026-01-01T00:00:09Z"
+      }
+    ]
+  },
+  {
     "standard": "Claude Code",
     "reader": "claude_code",
-    "expected": "human -> model -> tool.Bash! || tool.Read -> model -> agent.Explore{ model -> tool.Grep -> model } -> model",
+    "expected": "human -> model -> (tool.Bash! || tool.Read) -> model -> agent.Explore{ model -> tool.Grep -> model } -> model",
     "input": [
       {
         "type": "summary",
@@ -2887,7 +3071,7 @@
   {
     "standard": "OpenHands",
     "reader": "openhands",
-    "expected": "human -> model -> tool.read || tool.run! -> model -> agent.BrowsingAgent -> model",
+    "expected": "human -> model -> (tool.read || tool.run!) -> model -> agent.BrowsingAgent -> model",
     "input": [
       {
         "id": 0,

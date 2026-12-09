@@ -7,7 +7,7 @@ npm install tracegram
 ```
 
 ```ts
-import { compile, embed, render } from "tracegram";
+import { check, compile, embed, render } from "tracegram";
 
 const svg = await render({ mark: "diagram", process: "(model -> tool[])* -> model" });
 
@@ -22,14 +22,17 @@ const view = await embed(element, {
 view.on("select", ({ picked }) => console.log(picked));
 
 const vega = compile({ mark: "sequences", data: { values: spans } });
+
+check("tool.delete -> human.approve", "every tool.delete after human.approve");
 ```
 
-From the command line: a linked overview of a corpus in any standard, of a folder or of a URL, two corpora compared, a design as a diagram, and a compiled Vega spec.
+From the command line: a linked overview of a corpus in any standard, of a folder or of a URL, two corpora compared, runs checked against a policy, a design as a diagram, and a compiled Vega spec.
 
 ```bash
 npx tracegram report spans.jsonl -o report.html
 npx tracegram report logs/model-a.eval logs/model-b.eval
 npx tracegram report events.jsonl --trace '{"run": "session", "actor": "type", "name": "tool"}'
+npx tracegram check logs/ --policy "every tool.delete after human.approve"
 npx tracegram "(model -> tool[])* -> model" -o loop.svg
 npx tracegram view.json --vega -o view.vg.json
 ```
