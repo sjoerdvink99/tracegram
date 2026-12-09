@@ -97,6 +97,7 @@ Both runs become `model -> tool.open -> model -> tool.edit -> model`: one varian
 |---|---|---|
 | `actor` | the step's actor | records are runs or telemetry, not steps |
 | `name` | the step's name, as in `tool.search` | the name `actor` gives, if any |
+| `resource` | the file or other resource the step touched, as in `tool.edit@"src/app.ts"` | no resource |
 | `run` | the run the step belongs to | all records are one run |
 | `step`, `parent` | the step's id and its parent's: a step's children become its context `{…}` | steps do not nest |
 | `start`, `end` | when the step started and ended | record order, and `end` is `start` |

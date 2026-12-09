@@ -4,7 +4,7 @@ import random
 from dataclasses import replace
 
 from .parser import parse
-from .syntax import ACTORS, ANY, Alt, Node, Par, Repeat, Seq, Step, par, seq
+from .syntax import ACTORS, ANY, Alt, Node, Par, Repeat, Seq, Step, is_variable, par, seq
 from .trace import Trace, trace
 
 
@@ -19,6 +19,8 @@ def sample(spec: Node | str, n: int = 1, seed: int | None = None, again: float =
 
 def _draw(node: Node, rng: random.Random, again: float) -> Node:
     match node:
+        case Step() if node.negated or is_variable(node.name) or is_variable(node.resource):
+            raise TypeError(f"cannot sample {node}: a sampled run needs every step written out")
         case Step():
             actor = rng.choice(ACTORS) if node.actor == ANY else node.actor
             body = _draw(node.body, rng, again) if node.body is not None else None

@@ -36,7 +36,9 @@ PY
 
 - `tracegram.read(path, mapping)` takes a file, a folder or a URL, and a mapping for records in no standard.
 - `runs.variants(level, loops)` ranks distinct runs; on long runs use `level="actors"` and `loops="fold"`, or nearly every run is distinct.
-- `runs.find(query)` lists every match of a query; `runs.where(query)` keeps the runs with one; `runs.conformance(design)` is the share of runs a design allows.
+- `runs.find(query)` lists every match of a query; `runs.where(query)` keeps the runs with one; `runs.check(policy)` lists every violation of a policy, with its steps; `runs.conformance(policy)` is the share of runs that keep it.
+- Patterns: `_` is any one step, `...` any process, `~tool.Bash` any step but that one, `tool.$x` and `tool@$f` variables for one name or one file throughout. A process joins its terms with one operator: write `model -> (tool.a || tool.b)`.
+- Policies join designs and rules with `&`: `every tool.delete after human.approve`, `no tool@$f with tool.Edit@$f` (two steps on one file at the same time), `no tool.$x! -> model -> tool.$x!`. `tracegram check <runs> --policy '...'` prints the same from the command line.
 - `tracegram.Diff(a, b, labels=("before", "after"), queries={"retry": "tool! -> model -> tool"}).metrics()` compares two corpora.
 
 ## 3. Draw a view and look at it
@@ -72,7 +74,7 @@ uvx --from "tracegram[save]" tracegram view.json -o figure.png
 - `level` (`full`, `names`, `actors`) and `loops` (`count`, `fold`) set how much of each step and loop is kept. Rename tools into categories with `"name": {"field": "tool", "map": {"grep": "search", "find": "search"}}`.
 - `"group": "model"` in `trace` compares two values of a field; `{ "facet": { "field": "model" }, "spec": view }` draws one panel per value.
 - `limit` caps the items drawn; the rest fold into one remainder.
-- `highlight` takes a query, such as `"(tool! -> model){2,}"` for repeated failures; `transform: [{ "filter": { "field": "session", "equal": "s1" } }]` keeps some records.
+- `highlight` takes a query, such as `"(tool! -> model){2,}"` for repeated failures, and `policy` a policy whose breaking steps it marks; `transform: [{ "filter": { "field": "session", "equal": "s1" } }]` keeps some records.
 - `vconcat` and `hconcat` combine views that share `data` and `trace`; `params` and `filter` link them.
 
 ## 4. Give the user an interactive page
@@ -87,7 +89,7 @@ The page links variants, activities, transitions and run lengths, adds a timelin
 
 ## Grammar
 
-Steps are `actor.name`, with actors `model`, `tool`, `agent`, `human`, `code`. Sequence `->`, parallel `||`, choice `|`, repeat `{m,n}`, `*`, `+`, `?`, parallel copies `[m,n]` and `[]`, a nested context `agent.worker{ ... }`, failure `!`. In queries, `_` matches any step: `_!` is any failed step. The full reference for writing specs is https://sjoerdvink99.github.io/tracegram/llms.txt.
+Steps are `actor.name`, with actors `model`, `tool`, `agent`, `human`, `code`, and `@` the file they touched: `tool.Edit@"src/app.ts"`. Sequence `->`, parallel `||`, choice `|`, one operator per level unless parenthesised, repeat `{m,n}`, `*`, `+`, `?`, parallel copies `[m,n]` and `[]`, a nested context `agent.worker{ ... }`, failure `!`. In queries, `_` matches any one step and `...` any process: `_! -> ...` is a failure and everything after it. The full reference for writing specs is https://sjoerdvink99.github.io/tracegram/llms.txt.
 
 ## Report back
 

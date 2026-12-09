@@ -1,11 +1,38 @@
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Callable
 
-from .syntax import ACTORS, ANY, MAX_DEPTH, MAX_STEPS, Node, Rep, Repeat, Sig, Step, alt, par, seq
+from .syntax import (
+    ACTORS,
+    ANY,
+    GAP,
+    MAX_CLAUSES,
+    MAX_DEPTH,
+    MAX_STEPS,
+    ORDERS,
+    Absent,
+    Clause,
+    Design,
+    Node,
+    Policy,
+    Rep,
+    Repeat,
+    Rule,
+    Sig,
+    Step,
+    alt,
+    par,
+    seq,
+)
 
 VISIBLE = re.compile(r"[^ \t\n\r]")
-TOKEN = re.compile(r"(->|=>|\|\||[|(){}\[\]*+?!,:.])|([0-9]+)|([A-Za-z_][A-Za-z0-9_]*)")
+TOKEN = re.compile(
+    r'(\.\.\.|->|=>|\|\||[|(){}\[\]*+?!,:.~@$&])|([0-9]+)|([A-Za-z_][A-Za-z0-9_]*)|("(?:[^"\\\n]|\\.)*")'
+)
+JOINS: dict[str, Callable[..., Node]] = {"->": seq, "||": par, "|": alt}
+QUANTIFIERS = ("every", "no")
 
 
 class ParseError(ValueError):
@@ -19,7 +46,17 @@ def parse(text: str | Node) -> Node:
         return text
     if not isinstance(text, str):
         raise TypeError(f"parse expects an expression string or a Node, found {type(text).__name__}")
-    return Parser(text).parse()
+    return Parser(text).expression()
+
+
+def parse_policy(text: str | Node | Policy) -> Policy:
+    if isinstance(text, Node):
+        return (Design(text),)
+    if isinstance(text, tuple):
+        return text
+    if not isinstance(text, str):
+        raise TypeError(f"parse_policy expects a policy string, found {type(text).__name__}")
+    return Parser(text).policy()
 
 
 def tokenize(text: str) -> list[tuple[str, str, int]]:
@@ -29,10 +66,20 @@ def tokenize(text: str) -> list[tuple[str, str, int]]:
         match = TOKEN.match(text, position)
         if not match:
             raise ParseError("unexpected character", position, text)
-        symbol, number, _ = match.groups()
-        tokens.append((symbol or ("number" if number else "name"), match.group(), position))
+        symbol, number, _, quoted = match.groups()
+        if quoted:
+            tokens.append(("string", _unquoted(text, position, quoted), position))
+        else:
+            tokens.append((symbol or ("number" if number else "name"), match.group(), position))
         position = match.end()
     return [*tokens, ("end", "", len(text))]
+
+
+def _unquoted(text: str, position: int, raw: str) -> str:
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise ParseError("invalid string", position, text) from None
 
 
 class Parser:
@@ -42,34 +89,78 @@ class Parser:
         self.index = 0
         self.depth = 0
 
-    def parse(self) -> Node:
+    def expression(self) -> Node:
         node = self.process()
         self.expect("end")
         return node
 
+    def policy(self) -> Policy:
+        clauses = [self.clause()]
+        while self.accept("&"):
+            if len(clauses) == MAX_CLAUSES:
+                raise ParseError(f"more than {MAX_CLAUSES} clauses", self.position, self.text)
+            clauses.append(self.clause())
+        self.expect("end")
+        return tuple(clauses)
+
+    def clause(self) -> Clause:
+        kind, value, _ = self.tokens[self.index]
+        if kind != "name" or value not in QUANTIFIERS:
+            return Design(self.process())
+        self.index += 1
+        every = value == "every"
+        position = self.position
+        left = self.process()
+        if not every and not self.ordering():
+            return Absent(left)
+        step = self.single(left, position)
+        order = self.order()
+        following = self.position
+        return Rule(every, step, order, self.single(self.process(), following))
+
+    def single(self, node: Node, position: int) -> Step:
+        if not isinstance(node, Step):
+            raise ParseError("a rule relates one step to another", position, self.text)
+        return node
+
+    def ordering(self) -> bool:
+        kind, value, _ = self.tokens[self.index]
+        return kind == "name" and value in ORDERS
+
+    def order(self) -> str:
+        if not self.ordering():
+            raise ParseError(f"expected {', '.join(ORDERS)}", self.position, self.text)
+        value = self.tokens[self.index][1]
+        self.index += 1
+        return value
+
     def process(self) -> Node:
-        options = [self.seq()]
-        while self.accept("|"):
-            options.append(self.seq())
-        return alt(*options)
-
-    def seq(self) -> Node:
-        items = [self.par()]
-        while self.accept("->"):
-            items.append(self.par())
-        return seq(*items)
-
-    def par(self) -> Node:
-        branches = [self.term()]
-        while self.accept("||"):
-            branches.append(self.term())
-        return par(*branches)
+        first = self.term()
+        operator = self.peek()
+        if operator not in JOINS:
+            return first
+        items = [first]
+        while self.accept(operator):
+            items.append(self.term())
+        if self.peek() in JOINS:
+            raise ParseError(
+                f'cannot mix "{operator}" and "{self.peek()}" without parentheses', self.position, self.text
+            )
+        return JOINS[operator](*items)
 
     def term(self) -> Node:
+        if self.peek() == "...":
+            return self.gap()
         node = self.unit()
         while (quantified := self.quant(node)) is not None:
             node = quantified
         return node
+
+    def gap(self) -> Node:
+        self.index += 1
+        if self.peek() in ("*", "+", "?", "[", "{"):
+            raise ParseError("'...' already matches any number of steps", self.position, self.text)
+        return GAP
 
     def unit(self) -> Node:
         return self.nested("(", ")") if self.peek() == "(" else self.step()
@@ -87,13 +178,34 @@ class Parser:
 
     def step(self) -> Step:
         position = self.position
+        negated = self.accept("~")
+        if negated and self.peek() == "(":
+            raise ParseError("'~' applies to one step, not to a group", position, self.text)
         actor = self.expect("name")
+        if actor in QUANTIFIERS:
+            raise ParseError(f"'{actor}' starts a rule, which belongs in a policy", position, self.text)
         if actor not in (*ACTORS, ANY):
             raise ParseError(f"unknown actor '{actor}', expected one of {', '.join(ACTORS)}", position, self.text)
-        name = self.expect("name") if self.accept(".") else None
+        if negated and actor == ANY:
+            raise ParseError("'~_' matches no step", position, self.text)
+        name = self.key(quotable=False) if self.accept(".") else None
+        resource = self.key(quotable=True) if self.accept("@") else None
         sig = self.sig() if self.peek() == "(" else None
         body = self.nested("{", "}") if self.peek() == "{" and self.peek(1) != "number" else None
-        return Step(actor, name, sig, body, self.accept("!"))
+        return Step(actor, name, sig, body, self.accept("!"), resource, negated)
+
+    def key(self, quotable: bool) -> str:
+        if self.accept("$"):
+            return f"${self.expect('name')}"
+        kind, value, position = self.tokens[self.index]
+        if not quotable or kind != "string":
+            return self.expect("name")
+        if not value:
+            raise ParseError("a key cannot be empty", position, self.text)
+        if value.startswith("$"):
+            raise ParseError("a quoted key cannot start with '$', which marks a variable", position, self.text)
+        self.index += 1
+        return value
 
     def sig(self) -> Sig:
         self.expect("(")

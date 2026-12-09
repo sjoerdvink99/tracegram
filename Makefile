@@ -1,8 +1,11 @@
-.PHONY: install build test lint generated examples benchmarks check docs serve figures data version
+.PHONY: install local build test lint generated examples benchmarks check docs serve figures data version
 
 install:
 	cd js && npm ci && npm run build
 	python -m pip install -e "./python[dev,docs,notebook]"
+
+local:
+	uv tool install --force --editable "./python[save]"
 
 build:
 	cd js && npm run schema && npm run build

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.0 (2026-12-09)
+
+- **Policies.** A policy joins designs and rules with `&`: `no P` for a pattern that must not occur, and `every` or `no` with `after`, `before` or `with` for two steps in the run's order, across parallel branches and sub-agents. `check(run, policy)` in both languages returns each violation with its steps; with `partial` it reports only what no continuation of a running session can repair. `Corpus.check` and `Corpus.conformance` take a policy.
+- **Patterns.** `...` matches any process, `~` any one step but the one named, and `$x` a variable that stands for one name or resource throughout an expression.
+- **Resources.** `@` names the file or other resource a step touched: `tool.Edit@"src/app.ts"`. Readers take it from a tool call's `file_path`, `notebook_path`, `path` or `filename`, relative to a Claude Code session's directory; a `trace` mapping takes it from `resource`. Resources are kept at `level: "full"`, in paths.
+- **Checks and guards.** `tracegram check <runs> --policy …` prints each clause with the runs that break it and exits with 1, for CI. `tracegram guard` answers a Claude Code PreToolUse hook and asks, or denies, when a tool call would break the policy. `tracegram report` takes `--policy`, which puts the breaking runs first, `--since`, `--no-resources` and `--open`. A view takes `policy` as it takes `highlight`.
+- **Your own runs.** A docs page on reading, checking and guarding your Claude Code sessions; the plugin's `/tracegram:sessions` skill reports on the project you are in; `make local` installs the working copy as the `tracegram` command.
+- **Use cases.** Five questions on real runs, each answered by one expression whose numbers the test suite recomputes: where runs go wrong, stuck and recovering, agents that collide, acting without asking, and a new version.
+- **Changed.** A process joins its terms with one operator: `model -> tool.a || tool.b` is now an error, written `model -> (tool.a || tool.b)`, and every expression prints with the parentheses. `_` matches one step, never a parallel block: write `...` for any process, where `_*` stood before. Reports embed the traced runs, never the records they were read from.
 - **Real data everywhere.** The docs, the gallery, the playground, the examples and the tests read five event logs of real agents in `docs/assets`: τ-bench conversations of GPT-4o and Claude 3.5 Sonnet, Claude Code sessions from Trace Commons, Magentic-One teams from Who&When, SWE-agent trajectories, and Magentic-One teams labelled by MAST from MAD. Scripts in `examples/data` rebuild them; the synthetic data and `generate.py` are gone.
 - **Specs that travel.** Every spec in the docs names its data by a GitHub URL, so a copied spec renders as it is in the CLI, in Python and in a page. Each figure in the docs opens in the playground.
 - **URLs as sources.** `tracegram report` and `tracegram.read` take a URL as they take a file, `.eval` archives included, and Python charts read a `data.url` that is a URL.

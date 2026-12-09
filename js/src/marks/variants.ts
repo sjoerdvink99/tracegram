@@ -1,5 +1,6 @@
 import type { Compare, Mark, Transforms } from "vega";
 import { base, hues, ranked, scopeOf, shares, subtitle, swatches, table, tally, weigh } from "../compile/corpus";
+import { marking } from "../data/corpus";
 import { each, literal, percent, plural, sum } from "../compile/expr";
 import { tooltip } from "../compile/tooltip";
 import { band, dim, part, type Part, type Unit } from "../compile/unit";
@@ -19,7 +20,7 @@ export function variants(unit: Unit<VariantsSpec>): Part {
   const { groups: count } = corpus;
   const compare = count > 1;
   const limit = spec.limit ?? 12;
-  const query = typeof spec.highlight === "string";
+  const query = marking(spec) !== null;
   const runs = base(corpus);
   const [all, shown, rest, chips, visible, more, spans, stripes] = ["ranking", "shown", "rest", "chips", "visible", "more", "spans", "stripes"].map(name);
   const [scale, height] = [name("bar"), name("chartHeight")];

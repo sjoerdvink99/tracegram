@@ -1,5 +1,8 @@
 import { remember } from "../collections";
+import { steps as stepsOf, type Node } from "../grammar/ast";
+import { check } from "../grammar/check";
 import { find } from "../grammar/match";
+import { parse, parsePolicy } from "../grammar/parse";
 import { trace } from "../grammar/trace";
 import type { InlineData, Mapping, Sourced, Transform } from "../spec";
 import { orderOf } from "../standards/mapping";
@@ -29,15 +32,31 @@ function load({ values, format }: InlineData, transform: Transform[], how: Mappi
   return { groups, runs, tables: tables(runs) };
 }
 
-export function hits({ runs, tables: { runs: rows } }: Corpus, query: string): Map<number, number[]> {
+export type Marking = { label: string; steps: (run: Node) => number[] };
+
+export function marking(spec: { highlight?: unknown; policy?: string }): Marking | null {
+  if (typeof spec.policy === "string") {
+    const policy = parsePolicy(spec.policy);
+    const last = (run: Node) => [Math.max(0, stepsOf(run).length - 1)];
+    return {
+      label: `runs breaking ${spec.policy}`,
+      steps: (run) => check(run, policy).flatMap((violation) => (violation.steps.length ? violation.steps : last(run))),
+    };
+  }
+  if (typeof spec.highlight !== "string") return null;
+  const query = parse(spec.highlight);
+  return { label: `runs matching ${spec.highlight}`, steps: (run) => find(run, query).flatMap((hit) => hit.steps) };
+}
+
+export function hits({ runs, tables: { runs: rows } }: Corpus, marked: Marking): Map<number, number[]> {
   const found = new Map<number, number[]>();
   rows.forEach(({ full }, index) => {
-    if (!found.has(full)) found.set(full, [...new Set(find(trace(runs[index].process), query).flatMap((hit) => hit.steps))]);
+    if (!found.has(full)) found.set(full, [...new Set(marked.steps(trace(runs[index].process)))]);
   });
   return found;
 }
 
-export function matching(data: Corpus, query: string): string[] {
-  const found = hits(data, query);
+export function matching(data: Corpus, marked: Marking): string[] {
+  const found = hits(data, marked);
   return data.tables.runs.filter((row) => found.get(row.full)?.length).map((row) => row.id);
 }

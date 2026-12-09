@@ -2,7 +2,7 @@ import { append } from "../collections";
 import { EMPTY, type Actor } from "../grammar/ast";
 import type { Interval } from "../spec";
 import { MESSAGES, lookup } from "./conventions";
-import { READ_DEPTH, first, identifier, instant, isObject, list, mapping, objects, records, text, truthy, type Record_ } from "./records";
+import { READ_DEPTH, first, identifier, instant, isObject, list, mapping, objects, records, resource, text, truthy, type Record_ } from "./records";
 import { run, type TracedRun } from "./runs";
 import { timedParallel, timedSequence, timedStep, type Timed } from "./timed";
 
@@ -10,18 +10,29 @@ const ROLES = MESSAGES.roles;
 const HOSTED = new Set(MESSAGES.hosted);
 const CALLS = new Set(MESSAGES.calls);
 const SUBAGENTS = new Set(MESSAGES.subagents);
+const RESOURCES = MESSAGES.resources;
 const INVOKED = new Set(["function_call", "custom_tool_call"]);
 const RETURNED = new Set(["function_call_output", "custom_tool_call_output"]);
 const ITEMS = new Set(["message", "reasoning", ...INVOKED, ...RETURNED, ...HOSTED]);
 export const EXIT = /exit[ _]?code\W{0,3}(-?\d+)/i;
 
-export type Call = { id: string | null; name: unknown; start: number | null; actor: Actor; bodies: Transcript[]; failed: boolean; end: number | null };
+export type Call = {
+  id: string | null;
+  name: unknown;
+  resource: string | null;
+  start: number | null;
+  actor: Actor;
+  bodies: Transcript[];
+  failed: boolean;
+  end: number | null;
+};
 type Turn = { actor: Actor; start: number | null; end: number | null; calls: Call[] };
 type Moment = number | null;
 
 export const call = (id: string | null, name: unknown, start: Moment, actor: Actor = "tool"): Call => ({
   id,
   name,
+  resource: null,
   start,
   actor,
   bodies: [],
@@ -128,7 +139,7 @@ function session(lines: Record_[], threads: Threads, links: Map<string, string>,
       user(message, transcript, at, !delegated);
       continue;
     }
-    const calls = callsIn(message, at);
+    const calls = callsIn(message, at, text(line.cwd));
     const byId = new Map(calls.filter((each) => each.id).map((each) => [each.id, each]));
     for (const block of blocks(message)) {
       const found = byId.get(text(block.id));
@@ -165,7 +176,8 @@ function build(transcript: Transcript, depth: number): Timed {
 function invoke(each: Call, depth: number): Timed {
   const bodies = depth < READ_DEPTH ? each.bodies : [];
   const body = timedParallel(bodies.map((nested) => build(nested, depth + 1)));
-  return timedStep(each.actor, { name: identifier(each.name), failed: each.failed }, interval(each.start, earliest(each.end, each.start)), body);
+  const fields = { name: identifier(each.name), resource: each.resource, failed: each.failed };
+  return timedStep(each.actor, fields, interval(each.start, earliest(each.end, each.start)), body);
 }
 
 const interval = (start: Moment, end: Moment): Interval => (start !== null && end !== null && end >= start ? [start, end] : null);
@@ -249,7 +261,8 @@ function read(message: Record_, transcript: Transcript, at: Moment) {
     const found = call(id, kind === "mcp_call" ? message.name : kind.replace(/_call$/, ""), at);
     found.failed = message.status === "failed";
     transcript.model([found], { merge: true, at });
-  } else if (INVOKED.has(kind)) transcript.model([call(text(first(message.call_id, message.id)), message.name, at)], { merge: true, at });
+  } else if (INVOKED.has(kind))
+    transcript.model([placed(call(text(first(message.call_id, message.id)), message.name, at), message.arguments)], { merge: true, at });
   else if (RETURNED.has(kind)) transcript.result(text(message.call_id), exited(message.output), at);
   else if (kind === "reasoning") transcript.model([], { merge: true, at });
   else if (message.kind === "response") transcript.model(partsIn(message, at), { at });
@@ -274,18 +287,40 @@ function exited(output: unknown): boolean {
   return typeof code === "number" && Number.isInteger(code) && code !== 0;
 }
 
-function callsIn(message: Record_, at: Moment): Call[] {
+export function resourceOf(input: unknown, base: string | null = null): string | null {
+  let fields: unknown = input;
+  if (typeof input === "string") {
+    try {
+      fields = JSON.parse(input);
+    } catch {
+      return null;
+    }
+  }
+  const found = RESOURCES.map((key) => mapping(fields)[key]).find((value): value is string => typeof value === "string" && value.length > 0);
+  if (!found) return null;
+  if (base === null || !["/", "\\"].some((separator) => found.startsWith(base + separator))) return resource(found);
+  return resource(found.slice(base.length + 1).replace(/\\/g, "/"));
+}
+
+function placed(found: Call, input: unknown, base: string | null = null): Call {
+  found.resource = resourceOf(input, base);
+  return found;
+}
+
+function callsIn(message: Record_, at: Moment, base: string | null = null): Call[] {
   const calls = objects(message.tool_calls).map((each) => {
-    const fn = each.function;
-    return call(text(each.id), first(mapping(fn).name, typeof fn === "string" ? fn : null, each.name), at);
+    const fn = mapping(each.function);
+    const label = first(fn.name, typeof each.function === "string" ? each.function : null, each.name);
+    return placed(call(text(each.id), label, at), first(fn.arguments, each.arguments), base);
   });
-  if (isObject(message.function_call)) calls.push(call(text(message.function_call.name), message.function_call.name, at));
+  const legacy = message.function_call;
+  if (isObject(legacy)) calls.push(placed(call(text(legacy.name), legacy.name, at), legacy.arguments, base));
   for (const block of blocks(message)) {
     const gemini = block.functionCall;
     const bedrock = block.toolUse;
-    if (CALLS.has(text(block.type) ?? "")) calls.push(call(text(block.id), block.name, at));
-    else if (isObject(gemini)) calls.push(call(text(first(gemini.id, gemini.name)), gemini.name, at));
-    else if (isObject(bedrock)) calls.push(call(text(bedrock.toolUseId), bedrock.name, at));
+    if (CALLS.has(text(block.type) ?? "")) calls.push(placed(call(text(block.id), block.name, at), block.input, base));
+    else if (isObject(gemini)) calls.push(placed(call(text(first(gemini.id, gemini.name)), gemini.name, at), gemini.args, base));
+    else if (isObject(bedrock)) calls.push(placed(call(text(bedrock.toolUseId), bedrock.name, at), bedrock.input, base));
   }
   return calls;
 }
@@ -293,7 +328,7 @@ function callsIn(message: Record_, at: Moment): Call[] {
 function partsIn(message: Record_, at: Moment): Call[] {
   return objects(message.parts)
     .filter((part) => part.part_kind === "tool-call" || part.part_kind === "builtin-tool-call")
-    .map((part) => call(text(part.tool_call_id), part.tool_name, at));
+    .map((part) => placed(call(text(part.tool_call_id), part.tool_name, at), part.args));
 }
 
 function request(message: Record_, transcript: Transcript, at: Moment) {

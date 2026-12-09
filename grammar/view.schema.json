@@ -370,6 +370,9 @@
         "filter": {
           "$ref": "#/definitions/ParamRef"
         },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
+        },
         "lanes": {
           "type": "string",
           "enum": [
@@ -652,6 +655,9 @@
             }
           ]
         },
+        "resource": {
+          "$ref": "#/definitions/FieldName"
+        },
         "failed": {
           "anyOf": [
             {
@@ -799,6 +805,10 @@
         "ns"
       ]
     },
+    "PolicyText": {
+      "type": "string",
+      "description": "A policy in the tracegram grammar: designs and rules joined by &."
+    },
     "HandoffsSpec": {
       "type": "object",
       "properties": {
@@ -854,6 +864,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         }
       },
       "required": [
@@ -912,6 +925,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "level": {
           "$ref": "#/definitions/Level"
@@ -1005,6 +1021,9 @@
         "filter": {
           "$ref": "#/definitions/ParamRef"
         },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
+        },
         "level": {
           "$ref": "#/definitions/Level"
         },
@@ -1079,6 +1098,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "level": {
           "$ref": "#/definitions/Level"
@@ -1158,6 +1180,9 @@
         "filter": {
           "$ref": "#/definitions/ParamRef"
         },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
+        },
         "level": {
           "$ref": "#/definitions/Level"
         },
@@ -1228,6 +1253,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "level": {
           "$ref": "#/definitions/Level"
@@ -1303,6 +1331,9 @@
         "filter": {
           "$ref": "#/definitions/ParamRef"
         },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
+        },
         "level": {
           "$ref": "#/definitions/Level"
         },
@@ -1370,6 +1401,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "mark": {
           "type": "string",
@@ -1442,6 +1476,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "mark": {
           "type": "string",
@@ -1516,6 +1553,9 @@
         "filter": {
           "$ref": "#/definitions/ParamRef"
         },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
+        },
         "level": {
           "$ref": "#/definitions/Level"
         },
@@ -1583,6 +1623,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "level": {
           "$ref": "#/definitions/Level"
@@ -1768,6 +1811,9 @@
         },
         "filter": {
           "$ref": "#/definitions/ParamRef"
+        },
+        "policy": {
+          "$ref": "#/definitions/PolicyText"
         },
         "lanes": {
           "type": "string",

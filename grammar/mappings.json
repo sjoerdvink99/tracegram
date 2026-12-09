@@ -1,6 +1,19 @@
 {
   "valid": [
     {
+      "name": "steps that name the file they touch",
+      "trace": { "run": "session", "actor": "kind", "name": "tool", "resource": "file", "failed": "error" },
+      "input": [
+        { "session": "s1", "kind": "llm" },
+        { "session": "s1", "kind": "tool", "tool": "read", "file": "src/app.ts" },
+        { "session": "s1", "kind": "llm" },
+        { "session": "s1", "kind": "tool", "tool": "edit", "file": "src/app.ts", "error": true },
+        { "session": "s1", "kind": "tool", "tool": "edit", "file": "$tmp" },
+        { "session": "s1", "kind": "tool", "tool": "test", "file": "" }
+      ],
+      "expected": [{ "id": "s1", "process": "model -> tool.read@\"src/app.ts\" -> model -> tool.edit@\"src/app.ts\"! -> tool.edit@\"./$tmp\" -> tool.test" }]
+    },
+    {
       "name": "event log with an actor vocabulary",
       "trace": {
         "run": "session",
@@ -69,18 +82,9 @@
           "id": "s1",
           "process": "model -> tool.search -> model",
           "time": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              1
-            ],
-            [
-              2,
-              2
-            ]
+            [0, 0],
+            [1, 1],
+            [2, 2]
           ]
         },
         {
@@ -184,26 +188,14 @@
       "expected": [
         {
           "id": "a",
-          "process": "model -> tool.edit! || tool.test -> model",
+          "process": "model -> (tool.edit! || tool.test) -> model",
           "group": "gpt",
           "agent": "coder",
           "time": [
-            [
-              0,
-              0.3
-            ],
-            [
-              0.3,
-              0.5
-            ],
-            [
-              0.32,
-              0.6
-            ],
-            [
-              0.6,
-              0.9
-            ]
+            [0, 0.3],
+            [0.3, 0.5],
+            [0.32, 0.6],
+            [0.6, 0.9]
           ]
         },
         {
@@ -349,14 +341,8 @@
           "process": "model -> tool.search",
           "group": "before",
           "time": [
-            [
-              0,
-              1
-            ],
-            [
-              1,
-              2
-            ]
+            [0, 1],
+            [1, 2]
           ]
         },
         {
@@ -378,18 +364,9 @@
           "arm": "a",
           "id": "x",
           "time": [
-            [
-              0,
-              1
-            ],
-            [
-              1,
-              2
-            ],
-            [
-              2,
-              3
-            ]
+            [0, 1],
+            [1, 2],
+            [2, 3]
           ]
         },
         {
@@ -403,12 +380,7 @@
         {
           "process": "tool -> model",
           "arm": "a",
-          "time": [
-            [
-              0,
-              1
-            ]
-          ]
+          "time": [[0, 1]]
         }
       ],
       "expected": [
@@ -417,28 +389,16 @@
           "process": "model -> tool! -> model",
           "group": "a",
           "time": [
-            [
-              0,
-              1
-            ],
-            [
-              1,
-              2
-            ],
-            [
-              2,
-              3
-            ]
+            [0, 1],
+            [1, 2],
+            [2, 3]
           ]
         },
         {
           "id": "1",
           "process": "tool -> model",
           "group": "a",
-          "time": [
-            null,
-            null
-          ]
+          "time": [null, null]
         },
         {
           "id": "2",
@@ -454,10 +414,7 @@
         "actor": "type",
         "group": {
           "field": "arm",
-          "order": [
-            "b",
-            "a"
-          ]
+          "order": ["b", "a"]
         }
       },
       "input": [
@@ -600,9 +557,7 @@
       "trace": {
         "actor": {
           "field": "kind",
-          "map": [
-            "model"
-          ]
+          "map": ["model"]
         }
       },
       "reason": "a map is an object"
@@ -630,9 +585,7 @@
         "actor": "kind",
         "failed": {
           "field": "status",
-          "equal": [
-            1
-          ]
+          "equal": [1]
         }
       },
       "reason": "equal is a value"
@@ -669,11 +622,7 @@
       "trace": {
         "group": {
           "field": "arm",
-          "order": [
-            "a",
-            "b",
-            "c"
-          ]
+          "order": ["a", "b", "c"]
         }
       },
       "reason": "a group order of three"
@@ -682,10 +631,7 @@
       "trace": {
         "group": {
           "field": "arm",
-          "order": [
-            "a",
-            "a"
-          ]
+          "order": ["a", "a"]
         }
       },
       "reason": "a repeated group"
@@ -715,9 +661,7 @@
         "actor": "kind",
         "name": {
           "field": "tool",
-          "map": [
-            "look"
-          ]
+          "map": ["look"]
         }
       },
       "reason": "a name map is an object"

@@ -13,6 +13,8 @@ make install
 make check
 ```
 
+`make local` installs the working copy as the `tracegram` command, so `tracegram report ~/.claude/projects/<project>` and the plugin's skills use your changes.
+
 ## Where things live
 
 | | |
@@ -22,7 +24,7 @@ make check
 | `python/src/tracegram/` | the PyPI package: grammar, corpus analysis, readers, exports, charts, CLI |
 | `docs/` | the site and its playground, built with `make docs`; `docs/assets` holds the event logs every example and test reads |
 | `examples/` | programs on the public API; `examples/data` rebuilds `docs/assets` with `make data` |
-| `skills/tracegram/` | the Agent Skill, installable as a Claude Code plugin through `.claude-plugin/` |
+| `skills/` | the Agent Skills, `tracegram` and `sessions`, installable as a Claude Code plugin through `.claude-plugin/` |
 
 ## Tests
 

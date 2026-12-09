@@ -4,7 +4,7 @@ import { duration, fit, literal } from "../compile/expr";
 import { tooltip } from "../compile/tooltip";
 import { band, dim, membership, part, type Part, type Unit } from "../compile/unit";
 import { SMALL } from "../config";
-import { hits } from "../data/corpus";
+import { hits, marking } from "../data/corpus";
 import { byVariant, clockOf, labelOf, type RunRow } from "../data/tables";
 import type { SequencesSpec } from "../spec";
 
@@ -35,7 +35,7 @@ export function sequences(unit: Unit<SequencesSpec>): Part {
   const { groups: count } = corpus;
   const compare = count > 1;
   const timed = spec.x === "time";
-  const query = typeof spec.highlight === "string" ? spec.highlight : null;
+  const marked = marking(spec);
   const per = Math.max(1, Math.floor((spec.limit ?? 50) / count));
   const runs = base(corpus);
   const [rows, cells, headers, height, x, y] = ["rows", "cells", "headers", "chartHeight", "x", "y"].map(name);
@@ -44,7 +44,7 @@ export function sequences(unit: Unit<SequencesSpec>): Part {
   const labels = new Map([...byVariant(tokens)].map(([variant, items]) => [variant, items.map((item) => item.token).join(" -> ")]));
   const stepsOf = byVariant(steps);
   const clocks = clockOf(times);
-  const hitsOf = query ? hits(corpus.corpus, query) : null;
+  const hitsOf = marked ? hits(corpus.corpus, marked) : null;
   const groupOf = (run: RunRow) => corpus.corpus.groups.indexOf(run.group ?? "runs");
   const placed = Array.from({ length: count }, (_, group) =>
     representatives(

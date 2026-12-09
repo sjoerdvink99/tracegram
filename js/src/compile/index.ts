@@ -1,9 +1,8 @@
 import type { Data, GroupMark, Legend, Mark, Scale, Signal, Spec as VegaSpec } from "vega";
 import { append } from "../collections";
 import { configure, SMALL, theme, type Config } from "../config";
-import { corpus, hits, matching, type Corpus } from "../data/corpus";
-import { ACTORS, ANY, type Actor, type Node } from "../grammar/ast";
-import { find } from "../grammar/match";
+import { corpus, hits, marking, matching, type Corpus, type Marking } from "../data/corpus";
+import { ACTORS, ANY, type Actor } from "../grammar/ast";
 import { trace } from "../grammar/trace";
 import { activities } from "../marks/activities";
 import { diagram } from "../marks/diagram";
@@ -202,21 +201,20 @@ function contentWidth(width: Spec["width"]): Signal {
   return { name: CONTENT, init: update, on: [{ events: "window:resize", update }] };
 }
 
-function stepsMatching(data: Corpus, query: string): string[] {
-  const found = hits(data, query);
+function stepsMatching(data: Corpus, marked: Marking): string[] {
+  const found = hits(data, marked);
   return data.tables.runs.flatMap((row) => (found.get(row.full) ?? []).map((step) => stepOf(row.run, step)));
 }
 
 function queried(view: UnitSpec, name: string): { emphasis: Emphasis; data: Data } | null {
-  const query = view.highlight;
-  if (typeof query !== "string") return null;
-  const steps = (node: Node) => find(node, query).flatMap((hit) => hit.steps.map(String));
+  const marked = marking(view);
+  if (!marked) return null;
   const ids =
     view.mark === "diagram"
-      ? steps(trace(view.process))
+      ? marked.steps(trace(view.process)).map(String)
       : view.mark === "timeline" || view.mark === "handoffs"
-        ? stepsMatching(corpus(view), query)
-        : matching(corpus(view), query);
+        ? stepsMatching(corpus(view), marked)
+        : matching(corpus(view), marked);
   return { emphasis: { store: name, active: "true" }, data: { name, values: ids } };
 }
 

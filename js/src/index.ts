@@ -10,16 +10,21 @@ export {
   step,
   steps,
   type Actor,
+  type Clause,
+  type Gap,
   type Node,
+  type Order,
+  type Policy,
   type Rep,
   type Repeat,
   type Sig,
   type Step,
 } from "./grammar/ast";
 export { LEVELS, LOOPS, abstract, fold, type Level, type Loops } from "./grammar/abstract";
+export { check, type CheckOptions, type Violation } from "./grammar/check";
 export { conforms, find, type Hit } from "./grammar/match";
-export { ParseError, parse } from "./grammar/parse";
-export { print } from "./grammar/print";
+export { ParseError, parse, parsePolicy } from "./grammar/parse";
+export { print, printPolicy } from "./grammar/print";
 export { TraceError, isGround, size, trace } from "./grammar/trace";
 export { tables, type PairRow, type RunRow, type StepRow, type Tables, type TimeRow, type TokenRow, type VariantRow } from "./data/tables";
 export { read } from "./standards/read";
@@ -69,6 +74,7 @@ export type {
   Panel,
   Param,
   ParamRef,
+  PolicyText,
   Predicate,
   RangePredicate,
   SankeySpec,

@@ -27,7 +27,7 @@
       const runs = new Map(
         [
           "model -> tool.search -> model -> tool.fetch -> model",
-          "model -> tool.search || tool.fetch -> model",
+          "model -> (tool.search || tool.fetch) -> model",
           "model -> tool.search! -> model -> tool.search -> model -> tool.fetch -> model",
           "model -> tool.search -> model",
         ].map((process, index) => [`run-${index}`, process]),

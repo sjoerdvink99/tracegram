@@ -6,13 +6,21 @@ from itertools import count, pairwise
 from xml.sax.saxutils import quoteattr
 
 from ..parser import parse
-from ..syntax import ANY, Alt, Node, Par, Repeat, Seq, Step
+from ..syntax import ANY, Alt, Gap, Node, Par, Repeat, Seq, Step, is_variable
 from ..trace import Trace, parents, walk
 from .schedule import intervals
 
 XES = "http://www.xes-standard.org/"
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 TASKS = {"model": "task", "tool": "serviceTask", "human": "userTask", "code": "scriptTask", "agent": "callActivity"}
+
+
+def _pattern(node: Node) -> bool:
+    if isinstance(node, Gap):
+        return True
+    return isinstance(node, Step) and (
+        node.actor == ANY or node.negated or is_variable(node.name) or is_variable(node.resource)
+    )
 
 
 def activity(step: Step) -> str:
@@ -100,9 +108,9 @@ def to_process_tree(spec: Node | str) -> str:
 
 
 def _tree(node: Node) -> str:
+    if _pattern(node):
+        raise ValueError(f"the pattern {node} has no process tree equivalent")
     match node:
-        case Step(actor=actor) if actor == ANY:
-            raise ValueError("the wildcard '_' has no process tree equivalent")
         case Step(body=None):
             return f"'{activity(node)}'"
         case Step(body=Node() as body):
@@ -166,9 +174,9 @@ class _Bpmn:
         self.lines.append(f'<sequenceFlow id="flow_{next(self.ids)}" sourceRef="{source}" targetRef="{target}"/>')
 
     def fragment(self, node: Node) -> tuple[str, str]:
+        if _pattern(node):
+            raise ValueError(f"the pattern {node} has no BPMN equivalent")
         match node:
-            case Step(actor=actor) if actor == ANY:
-                raise ValueError("the wildcard '_' has no BPMN equivalent")
             case Step(body=None):
                 task = self.node(TASKS[node.actor], activity(node))
                 return task, task

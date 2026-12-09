@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from .abstract import fold
 from .display import Displayable
 from .parser import parse
-from .syntax import ANY, MAX_STEPS, Node, Par, Repeat, Seq, Step, children, par, seq
+from .syntax import ANY, MAX_STEPS, Gap, Node, Par, Repeat, Seq, Step, children, is_variable, par, seq
 
 Interval = tuple[float, float] | None
 
@@ -49,6 +49,12 @@ def size(node: Node) -> int:
     match node:
         case Step(actor=actor) if actor == ANY:
             raise TraceError("a trace cannot contain the wildcard '_'")
+        case Step(negated=True):
+            raise TraceError(f"a trace cannot contain a negated step: {node}")
+        case Step(name=name, resource=resource) if is_variable(name) or is_variable(resource):
+            raise TraceError(f"a trace cannot contain a variable: {node}")
+        case Gap():
+            raise TraceError("a trace cannot contain '...'")
         case Step():
             return 1 + (size(node.body) if node.body is not None else 0)
         case Seq(items=nodes) | Par(branches=nodes):

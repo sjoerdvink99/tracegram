@@ -110,15 +110,15 @@
         {"run": 1, "id": "y", "group": null, "full": 0, "names": 1, "actors": 2, "full_loops": 0, "names_loops": 1, "actors_loops": 3}
       ],
       "variants": [
-        {"variant": 0, "label": "agent.worker{ model -> tool.a(q => r) || tool.b } -> model", "length": 2},
-        {"variant": 1, "label": "agent.worker{ model -> tool.a || tool.b } -> model", "length": 2},
+        {"variant": 0, "label": "agent.worker{ model -> (tool.a(q => r) || tool.b) } -> model", "length": 2},
+        {"variant": 1, "label": "agent.worker{ model -> (tool.a || tool.b) } -> model", "length": 2},
         {"variant": 2, "label": "agent{ model -> tool[2] } -> model", "length": 2},
         {"variant": 3, "label": "agent{ model -> tool[] } -> model", "length": 2}
       ],
       "tokens": [
-        {"variant": 0, "index": 0, "token": "agent.worker{ model -> tool.a(q => r) || tool.b }", "actors": ["agent"], "failed": false},
+        {"variant": 0, "index": 0, "token": "agent.worker{ model -> (tool.a(q => r) || tool.b) }", "actors": ["agent"], "failed": false},
         {"variant": 0, "index": 1, "token": "model", "actors": ["model"], "failed": false},
-        {"variant": 1, "index": 0, "token": "agent.worker{ model -> tool.a || tool.b }", "actors": ["agent"], "failed": false},
+        {"variant": 1, "index": 0, "token": "agent.worker{ model -> (tool.a || tool.b) }", "actors": ["agent"], "failed": false},
         {"variant": 1, "index": 1, "token": "model", "actors": ["model"], "failed": false},
         {"variant": 2, "index": 0, "token": "agent{ model -> tool[2] }", "actors": ["agent"], "failed": false},
         {"variant": 2, "index": 1, "token": "model", "actors": ["model"], "failed": false},

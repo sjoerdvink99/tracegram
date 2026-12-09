@@ -62,6 +62,14 @@ const NAMES: Record<Construct, string> = {
   failed: "failed",
 };
 
+const ELLIPSIS = "…";
+
+const where = (node: Step) => (node.resource ? ` @ ${node.resource}` : "");
+
+const caption = (node: Step) => `${node.negated ? "not " : ""}${node.name ?? (node.actor === "_" ? "any" : node.actor)}${where(node)}`;
+
+const title = (node: Step) => `${node.negated ? "not " : ""}${node.name ? `${node.actor} · ${node.name}` : node.actor}${where(node)}`;
+
 function bound({ lo, hi }: Repeat): string {
   if (hi === null) return lo > 1 ? `${lo}+` : "";
   if (lo === hi) return `×${lo}`;
@@ -84,6 +92,8 @@ function constructs(node: Node | null, found = new Set<Construct>()): Set<Constr
         if (node.hi === null || node.hi > 1) found.add("repeat");
       }
       return constructs(node.node, found);
+    case "gap":
+      return found;
     default:
       if (node.t !== "seq") found.add(node.t === "par" ? "parallel" : "choice");
       node.items.forEach((item) => constructs(item, found));
@@ -102,6 +112,7 @@ function covered(node: Node, base: number, found: Map<Step, string[]>): number {
       return at - base;
     }
     case "alt":
+    case "gap":
       return 0;
     default: {
       let at = base;
@@ -129,7 +140,7 @@ function layout(root: Node, config: Config, positions: Map<Step, string[]>): { i
       scope,
       opaque: node.actor === "agent" && !scope,
       failed: node.failed,
-      text: scope ? (node.name ? `${node.actor} · ${node.name}` : node.actor) : (node.name ?? (node.actor === "_" ? "any" : node.actor)),
+      text: scope ? title(node) : caption(node),
       note,
       label: stepLabel(node),
       ids: positions.get(node) ?? [],
@@ -147,11 +158,26 @@ function layout(root: Node, config: Config, positions: Map<Step, string[]>): { i
         return choice(node);
       case "repeat":
         return node.parallel ? copies(node) : repeat(node);
+      case "gap":
+        return gap();
     }
   };
 
+  const gap = (): Box => {
+    const w = width(ELLIPSIS) + 2 * GAP;
+    return {
+      w,
+      h: STEP,
+      y: STEP / 2,
+      draw: (x, top) => {
+        curve(`M${x},${top + STEP / 2}H${x + w}`, true);
+        text(x + w / 2, top + STEP / 2 - 4, ELLIPSIS, config.muted, config.size, "center");
+      },
+    };
+  };
+
   const step = (node: Step): Box => {
-    const name = node.name ?? (node.actor === "_" ? "any" : node.actor);
+    const name = caption(node);
     const note = node.sig?.outputs.length ? `→ ${node.sig.outputs.map(rep).join(", ")}` : "";
     const w = Math.max(width(name) + 20, note ? width(note, NOTE) + 10 : 0, 30);
     return { w, h: note ? STEP + 14 : STEP, y: STEP / 2, card: STEP, draw: (x, top) => card(node, x, top, w, STEP, false, note) };
@@ -159,8 +185,7 @@ function layout(root: Node, config: Config, positions: Map<Step, string[]>): { i
 
   const scope = (node: Step, body: Node): Box => {
     const inner = place(body);
-    const title = node.name ? `${node.actor} · ${node.name}` : node.actor;
-    const w = Math.max(inner.w + 2 * PAD, width(title, TITLE) + 2 * PAD);
+    const w = Math.max(inner.w + 2 * PAD, width(title(node), TITLE) + 2 * PAD);
     const h = HEAD + inner.h + PAD;
     const y = HEAD + inner.y;
     return {

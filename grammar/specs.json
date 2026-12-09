@@ -1,5 +1,8 @@
 {
   "valid": [
+    {"mark": "sequences", "data": {"values": ["human.approve -> tool.delete", "tool.delete -> human.approve", "model -> tool"]}, "policy": "every tool.delete after human.approve"},
+    {"mark": "variants", "data": {"values": ["model -> tool -> tool -> model", "model -> tool -> model"]}, "policy": "(model -> tool[])* -> model"},
+    {"mark": "timeline", "data": {"values": [{"process": "(agent{ tool.Edit@a } || agent{ tool.Edit@a }) -> model", "time": [[0, 4], [1, 2], [0, 3], [1, 3], [4, 5]]}]}, "policy": "no tool.Edit@$f with tool.Edit@$f"},
     {"mark": "diagram", "process": "(model -> tool[])* -> model"},
     {"$schema": "https://cdn.jsdelivr.net/npm/tracegram/dist/view.schema.json", "mark": "diagram", "process": "model", "fold": false, "key": false, "title": "t", "width": 400, "legend": false},
     {"mark": "diagram", "process": "_ -> tool!", "config": {"background": "#fafafa", "actors": {"model": "#000000"}, "diverging": ["#111111", "#222222", "#333333"], "size": 12}},
@@ -27,7 +30,7 @@
     {"mark": "graph", "data": {"values": ["model -> agent.worker{ model -> tool } -> model", "model -> tool -> model"]}, "level": "names", "count": "steps"},
     {"mark": "sankey", "data": {"values": ["model -> tool[3] -> model"]}, "height": 1},
     {"mark": "activities", "data": {"values": ["model -> tool.read -> model", "model -> tool.write! -> model"]}, "limit": 3},
-    {"mark": "timeline", "data": {"values": [{"process": "model -> agent.a{ model -> tool } || agent.b{ model }", "time": [[0, 1], [1, 3], [1, 2], [2, 3], [1, 2.5], [1, 2.5]]}]}, "lanes": "agent"},
+    {"mark": "timeline", "data": {"values": [{"process": "model -> (agent.a{ model -> tool } || agent.b{ model })", "time": [[0, 1], [1, 3], [1, 2], [2, 3], [1, 2.5], [1, 2.5]]}]}, "lanes": "agent"},
     {"mark": "graph", "data": {"values": []}},
     {"mark": "sankey", "data": {"values": []}},
     {"mark": "activities", "data": {"values": []}, "trace": {"group": "group"}},
@@ -74,6 +77,10 @@
     {"data": {"values": []}, "facet": {"field": "m"}, "spec": {"mark": "projection"}}
   ],
   "invalid": [
+    {"path": "spec.policy", "schema": false, "spec": {"mark": "activities", "data": {"values": ["model"]}, "policy": "every tool"}},
+    {"path": "spec.policy", "schema": true, "spec": {"mark": "activities", "data": {"values": ["model"]}, "policy": 3}},
+    {"path": "spec.policy", "schema": false, "spec": {"mark": "activities", "data": {"values": ["model"]}, "policy": "no tool", "highlight": "tool"}},
+    {"path": "spec.policy", "schema": true, "spec": {"mark": "diagram", "process": "model", "policy": "model"}},
     {"path": "spec", "schema": true, "spec": null},
     {"path": "spec", "schema": true, "spec": {}},
     {"path": "spec.mark", "schema": true, "spec": {"mark": "pie", "data": {"values": []}}},

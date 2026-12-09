@@ -1,5 +1,5 @@
 import type { Data, Legend, Scale, Signal, Transforms } from "vega";
-import { corpus, type Corpus } from "../data/corpus";
+import { corpus, marking, type Corpus } from "../data/corpus";
 import { abstraction, ABSTRACTIONS, type Abstraction, type Tables } from "../data/tables";
 import { LEVELS, LOOPS, type Level, type Loops } from "../grammar/abstract";
 import type { DiagramSpec, UnitSpec } from "../spec";
@@ -246,7 +246,7 @@ export function shares(scope: Scope): Fields {
 
 export function base(scope: Scope): { data: Data[]; signals: Signal[] } {
   const { unit } = scope;
-  const query = typeof unit.spec.highlight === "string" ? unit.spec.highlight : null;
+  const query = marking(unit.spec) !== null;
   const totals = groups(scope).map((group) => `t${group}`);
   const level = isLeveled(unit.spec) ? levelOf(unit.spec) : null;
   const loops = isFolding(unit.spec) ? loopsOf(unit.spec) : null;
@@ -291,12 +291,12 @@ export function stats(scope: Scope): string[] {
     .map((group) => `${n > 1 ? `${literal(`${data.groups[group]} `)} + ` : ""}${plural(`${count}.t${group}`, "run")}`)
     .join(" + ' · ' + ");
   const lines = [`${runs} + ' · ' + ${plural(`${count}.variants`, "variant")}`];
-  const query = scope.unit.spec.highlight;
-  if (typeof query === "string") {
+  const marked = marking(scope.unit.spec);
+  if (marked) {
     const total = groups(scope)
       .map((group) => `${count}.t${group}`)
       .join(" + ");
-    lines.push(`'runs matching ' + ${literal(query)} + ' · ' + ${count}.matched + ' of ' + (${total})`);
+    lines.push(`${literal(marked.label)} + ' · ' + ${count}.matched + ' of ' + (${total})`);
   }
   return lines;
 }

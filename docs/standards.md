@@ -53,6 +53,7 @@ Frameworks that emit OpenTelemetry GenAI or OpenInference (Google ADK, Strands, 
 - Spans that overlap in time become `||`; children become a body `{…}`. Tool calls made in one model turn are parallel.
 - A step fails (`!`) on an `ERROR` status, `error.type`, an `exception` event, a tool result marked as an error, or a non-zero exit code.
 - A single root agent becomes the run's context, in `agent`. Subagents (a Claude Code `Task`, an OpenHands `delegate`, an ATIF subagent trajectory, an Inspect agent span) become `agent.name{…}`.
+- A tool call that names a file, by `file_path`, `notebook_path`, `path` or `filename` in its arguments, touches that file: `tool.Edit@"src/app.ts"`. In a Claude Code session the path is made relative to the session's directory.
 - Timestamps give each step its interval; without them, steps keep their order.
 - Records that are not agent steps are skipped, never fatal: broken lines, unknown fields, values of the wrong type. Names are reduced to the grammar's alphabet: `web-search/v2` becomes `web_search_v2`.
 

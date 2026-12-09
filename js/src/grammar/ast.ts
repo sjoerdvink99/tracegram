@@ -10,22 +10,35 @@ export type Step = {
   t: "step";
   actor: Actor;
   name: string | null;
+  resource: string | null;
   sig: Sig | null;
   body: Node | null;
   failed: boolean;
+  negated: boolean;
 };
 
 export type List = { t: "seq" | "par" | "alt"; items: Node[] };
 export type Repeat = { t: "repeat"; node: Node; lo: number; hi: number | null; parallel: boolean };
-export type Node = Step | List | Repeat;
+export type Gap = { t: "gap" };
+export type Node = Step | List | Repeat | Gap;
+
+export const ORDERS = ["after", "before", "with"] as const;
+export type Order = (typeof ORDERS)[number];
+
+export type Clause = { t: "design"; process: Node } | { t: "absent"; pattern: Node } | { t: "rule"; every: boolean; left: Step; order: Order; right: Step };
+export type Policy = Clause[];
 
 export const EMPTY: List = { t: "seq", items: [] };
+export const GAP: Gap = { t: "gap" };
 
 export const MAX_DEPTH = 64;
 export const MAX_STEPS = 100_000;
+export const MAX_CLAUSES = 1_000;
+
+export const isVariable = (key: string | null): key is string => key !== null && key.startsWith("$");
 
 export function step(actor: Actor, fields: Partial<Omit<Step, "t" | "actor">> = {}): Step {
-  return { t: "step", actor, name: null, sig: null, body: null, failed: false, ...fields };
+  return { t: "step", actor, name: null, resource: null, sig: null, body: null, failed: false, negated: false, ...fields };
 }
 
 const isEmpty = (node: Node) => node.t === "seq" && node.items.length === 0;
@@ -65,6 +78,8 @@ export function children(node: Node): Node[] {
       return node.body ? [node.body] : [];
     case "repeat":
       return [node.node];
+    case "gap":
+      return [];
     default:
       return node.items;
   }

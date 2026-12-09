@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
 from itertools import accumulate, product
 
 from .abstract import fold
 from .parser import parse
-from .syntax import ANY, Alt, Node, Par, Rep, Repeat, Seq, Sig, Step, seq
+from .syntax import ANY, Alt, Gap, Node, Par, Rep, Repeat, Seq, Sig, Step, is_variable, seq
 from .trace import Trace, trace, walk
 
 
@@ -24,25 +24,188 @@ class _Pool:
 
 
 Layout = tuple[_Pool, ...]
+Binding = dict[str, str]
+
+UNBOUND = "\x00"
 
 
 def conforms(run: Trace | Node | str, spec: Node | str) -> bool:
-    return _Matcher().full(parse(spec), _ground(run))
+    ground = _ground(run)
+    return any(_Matcher().full(each, ground) for each in _bound(parse(spec), ground))
 
 
 def find(run: Trace | Node | str, query: Node | str) -> list[Hit]:
-    query, matcher, hits = parse(query), _Matcher(), []
-    for items, at in _sequences(_ground(run), matcher, 0):
+    ground, hits = _ground(run), []
+    lists = list(_sequences(ground, _Matcher(), 0))
+    reach = [list(range(len(items))) for items, _ in lists]
+    for pattern in _bound(parse(query), ground):
+        matcher = _Matcher()
+        for (items, _), ends in zip(lists, reach, strict=True):
+            for start in range(len(items)):
+                ends[start] = max([ends[start], *matcher.ends(pattern, items, start)])
+    for (items, at), ends in zip(lists, reach, strict=True):
         start = 0
         while start < len(items):
-            end = max((end for end in matcher.ends(query, items, start) if end > start), default=None)
-            if end is None:
+            end = ends[start]
+            if end == start:
                 start += 1
                 continue
             matched = seq(*items[start:end])
             hits.append(Hit(str(fold(matched)), tuple(range(at[start], at[start] + _count(matched)))))
             start = end
     return hits
+
+
+def deviation(run: Node, spec: Node, partial: bool) -> tuple[int, ...] | None:
+    items = run.items if isinstance(run, Seq) else (run,)
+    longest = -1
+    for each in _viable_bound(spec, run):
+        matcher = _Matcher()
+        if not partial and matcher.full(each, run):
+            return None
+        if matcher.viable(each, items, 0):
+            if partial:
+                return None
+            longest = len(items)
+            continue
+        allowed, refused = 0, len(items)
+        while refused - allowed > 1:
+            middle = (allowed + refused) // 2
+            if _Matcher().viable(each, items[:middle], 0):
+                allowed = middle
+            else:
+                refused = middle
+        longest = max(longest, allowed)
+    if longest >= len(items):
+        return ()
+    start = _offsets(items, 0)[longest]
+    return tuple(range(start, start + _count(items[longest])))
+
+
+def _keys(step: Step) -> list[str]:
+    return [key for key in ("name", "resource") if is_variable(getattr(step, key))]
+
+
+def _occurrences(nodes: tuple[Node, ...]) -> list[Step]:
+    return [step for node in nodes for step, _ in walk(node) if _keys(step)]
+
+
+def variables(nodes: tuple[Node, ...]) -> list[str]:
+    return sorted({getattr(step, key) for step in _occurrences(nodes) for key in _keys(step)})
+
+
+def _loosened(pattern: Step) -> Step:
+    return replace(
+        pattern,
+        negated=False,
+        body=None,
+        name=None if is_variable(pattern.name) else pattern.name,
+        resource=None if is_variable(pattern.resource) else pattern.resource,
+    )
+
+
+def _domain(name: str, nodes: tuple[Node, ...], run: Node) -> list[str]:
+    found = {UNBOUND: None}
+    for pattern in _occurrences(nodes):
+        test = tester(_loosened(pattern))
+        for key in (key for key in _keys(pattern) if getattr(pattern, key) == name):
+            found |= {
+                getattr(step, key): None for step, _ in walk(run) if getattr(step, key) is not None and test(step)
+            }
+    return list(found)
+
+
+def _required(node: Node) -> list[Step]:
+    match node:
+        case Step():
+            return [*([] if node.negated else [node]), *(_required(node.body) if node.body is not None else [])]
+        case Seq(items=nodes) | Par(branches=nodes):
+            return [step for item in nodes for step in _required(item)]
+        case Repeat() if node.lo > 0:
+            return _required(node.node)
+    return []
+
+
+def _tuples(pattern: Step, names: list[str], run: Node) -> list[Binding]:
+    test = tester(_loosened(pattern))
+    keys = [key for key in _keys(pattern) if getattr(pattern, key) in names]
+    found: dict[tuple, Binding] = {}
+    for step, _ in walk(run):
+        if not test(step):
+            continue
+        binding: Binding = {}
+        consistent = True
+        for key in keys:
+            name, value = getattr(pattern, key), getattr(step, key)
+            if value is None or binding.get(name, value) != value:
+                consistent = False
+            else:
+                binding[name] = value
+        if consistent:
+            found[tuple(binding.items())] = binding
+    return list(found.values())
+
+
+def _compatible(binding: Binding, other: Binding) -> bool:
+    return all(binding.get(name, value) == value for name, value in other.items())
+
+
+def _assignments(names: list[str], nodes: tuple[Node, ...], run: Node) -> list[Binding]:
+    found: list[Binding] = [{}]
+    for name in names:
+        options = _domain(name, nodes, run)
+        found = [{**binding, name: value} for binding in found for value in options]
+    return found
+
+
+def bindings(names: list[str], nodes: tuple[Node, ...], run: Node) -> list[Binding]:
+    found: list[Binding] = [{}]
+    for pattern in (step for node in nodes for step in _required(node)):
+        if not any(getattr(pattern, key) in names for key in _keys(pattern)):
+            continue
+        options = _tuples(pattern, names, run)
+        found = [{**binding, **option} for binding in found for option in options if _compatible(binding, option)]
+    rest = _assignments([name for name in names if not any(name in binding for binding in found)], nodes, run)
+    return [{**binding, **more} for binding in found for more in rest]
+
+
+def bind(node: Node, binding: Binding) -> Node:
+    if not binding:
+        return node
+    match node:
+        case Step():
+            return bind_step(node, binding)
+        case Repeat():
+            return replace(node, node=bind(node.node, binding))
+        case Seq():
+            return Seq(tuple(bind(item, binding) for item in node.items))
+        case Par():
+            return Par(tuple(bind(branch, binding) for branch in node.branches))
+        case Alt():
+            return Alt(tuple(bind(option, binding) for option in node.options))
+    return node
+
+
+def bind_step(step: Step, binding: Binding) -> Step:
+    body = bind(step.body, binding) if step.body is not None else None
+    return replace(step, name=_resolve(step.name, binding), resource=_resolve(step.resource, binding), body=body)
+
+
+def tester(spec: Step) -> Callable[[Step], bool]:
+    matcher = _Matcher()
+    return lambda step: matcher.step(spec, step)
+
+
+def _resolve(value: str | None, binding: Binding) -> str | None:
+    return binding.get(value, value) if value is not None and is_variable(value) else value
+
+
+def _bound(spec: Node, run: Node) -> list[Node]:
+    return [bind(spec, binding) for binding in bindings(variables((spec,)), (spec,), run)]
+
+
+def _viable_bound(spec: Node, run: Node) -> list[Node]:
+    return [bind(spec, binding) for binding in _assignments(variables((spec,)), (spec,), run)]
 
 
 def _ground(run: Trace | Node | str) -> Node:
@@ -81,7 +244,14 @@ class _Matcher:
         return len(items) in self.ends(spec, items, 0)
 
     def ends(self, spec: Node, items: tuple[Node, ...], start: int) -> frozenset[int]:
-        return self._remember((id(spec), id(items), start), spec, lambda: frozenset(self._ends(spec, items, start)))
+        return self._remember(
+            (id(spec), id(items), start), (spec, items), lambda: frozenset(self._ends(spec, items, start))
+        )
+
+    def viable(self, spec: Node, items: tuple[Node, ...], start: int) -> bool:
+        return self._remember(
+            ("open", id(spec), id(items), start), (spec, items), lambda: self._prefix(spec, items, start)
+        )
 
     def _remember(self, key, anchor, compute):
         if key not in self.memo:
@@ -91,10 +261,10 @@ class _Matcher:
     def _ends(self, spec: Node, items: tuple[Node, ...], start: int) -> set[int]:
         here = items[start] if start < len(items) else None
         match spec:
-            case Step(actor=actor, name=None, sig=None, body=None, failed=False) if actor == ANY:
-                return {start + 1} if here is not None else set()
             case Step():
                 return {start + 1} if isinstance(here, Step) and self.step(spec, here) else set()
+            case Gap():
+                return set(range(start, len(items) + 1))
             case Seq():
                 positions = {start}
                 for item in spec.items:
@@ -109,6 +279,54 @@ class _Matcher:
             case Par():
                 return self.branches(spec, items, start)
         return set()
+
+    def _prefix(self, spec: Node, items: tuple[Node, ...], start: int) -> bool:
+        if start >= len(items):
+            return True
+        last = start + 1 == len(items)
+        match spec:
+            case Step():
+                return last and start + 1 in self.ends(spec, items, start)
+            case Gap():
+                return True
+            case Seq():
+                positions = {start}
+                for item in spec.items:
+                    if any(self.viable(item, items, position) for position in positions):
+                        return True
+                    positions = {end for position in positions for end in self.ends(item, items, position)}
+                return len(items) in positions
+            case Alt():
+                return any(self.viable(option, items, start) for option in spec.options)
+            case Repeat(parallel=True):
+                single = (
+                    spec.hi != 0 and (spec.lo <= 1 or self.nullable(spec.node)) and self.viable(spec.node, items, start)
+                )
+                return single or (last and self.spread(spec, items, start))
+            case Repeat():
+                return self._rounds(spec, items, start)
+            case Par():
+                alone = any(
+                    self.alone(spec.branches, k) and self.viable(branch, items, start)
+                    for k, branch in enumerate(spec.branches)
+                )
+                return alone or (last and self.spread(spec, items, start))
+        return False
+
+    def _rounds(self, spec: Repeat, items: tuple[Node, ...], start: int) -> bool:
+        seen, frontier, rounds = {start}, [start], 0
+        while frontier:
+            if len(items) in frontier:
+                return True
+            if spec.hi is not None and rounds >= spec.hi:
+                return False
+            if any(self.viable(spec.node, items, position) for position in frontier):
+                return True
+            reached = {end for position in frontier for end in self.ends(spec.node, items, position)}
+            frontier = [end for end in reached if end not in seen]
+            seen.update(frontier)
+            rounds += 1
+        return False
 
     def repeat(self, spec: Repeat, items: tuple[Node, ...], start: int) -> set[int]:
         reached = {start} if spec.lo == 0 else set()
@@ -157,7 +375,7 @@ class _Matcher:
 
     def _spreads(self, spec: Node) -> bool:
         match spec:
-            case Par():
+            case Par() | Gap():
                 return True
             case Alt():
                 return any(map(self.spreads, spec.options))
@@ -176,6 +394,8 @@ class _Matcher:
         if not self.spreads(spec):
             return single
         match spec:
+            case Gap():
+                return [(_Pool(spec, 0, None),)]
             case Par():
                 choices = [self.layouts(branch, n) for branch in spec.branches]
                 return [tuple(pool for pools in combination for pool in pools) for combination in product(*choices)]
@@ -245,13 +465,15 @@ class _Matcher:
         return all(owner[branch] is not None or seat(branch, highs, set()) for branch in range(len(branches)))
 
     def step(self, spec: Step, step: Step) -> bool:
-        return (
+        matched = (
             spec.actor in (ANY, step.actor)
             and spec.name in (None, step.name)
+            and spec.resource in (None, step.resource)
             and (step.failed or not spec.failed)
             and (spec.sig is None or _covers(spec.sig, step.sig))
             and (spec.body is None or (step.body is not None and self.full(spec.body, step.body)))
         )
+        return matched != spec.negated
 
 
 def _key(pools: Layout) -> tuple:

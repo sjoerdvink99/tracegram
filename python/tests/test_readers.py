@@ -57,7 +57,7 @@ def test_otel_nesting_and_parallelism():
     ]
     [trace] = tracegram.read(spans)
     assert trace.meta["agent"] == "copilot"
-    assert str(trace) == "model -> tool.a || tool.b! -> model"
+    assert str(trace) == "model -> (tool.a || tool.b!) -> model"
 
 
 def test_openinference_kinds():

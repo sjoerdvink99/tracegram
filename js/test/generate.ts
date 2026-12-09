@@ -11,14 +11,16 @@ export function random(seed: number) {
 }
 
 const NAMES = [null, "read", "write", "search", "plan"];
+const RESOURCES = [null, null, "a", "b"];
 
 export function expression(next: () => number, depth: number, ground: boolean): Node {
   const pick = <T>(items: readonly T[]) => items[Math.floor(next() * items.length)];
   const roll = next();
+  if (!ground && roll < 0.05) return { t: "gap" };
   if (depth <= 0 || roll < 0.35) {
     const actor = pick(ACTORS);
     const body = actor === "agent" && depth > 0 && next() < 0.5 ? expression(next, depth - 1, ground) : null;
-    return step(actor, { name: pick(NAMES), body, failed: next() < 0.1 });
+    return step(actor, { name: pick(NAMES), resource: pick(RESOURCES), body, failed: next() < 0.1, negated: !ground && next() < 0.1 });
   }
   const children = () => Array.from({ length: 2 + Math.floor(next() * 2) }, () => expression(next, depth - 1, ground));
   if (roll < 0.6) return seq(...children());

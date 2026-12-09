@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..syntax import EMPTY, Node, Par, Seq, Step, par, seq
 
@@ -20,7 +20,7 @@ NONE = Timed()
 
 def timed_step(step: Step, interval: Interval, body: Timed = NONE) -> Timed:
     inner = None if body.node == EMPTY else body.node
-    return Timed(Step(step.actor, step.name, step.sig, inner, step.failed), (interval, *body.time))
+    return Timed(replace(step, body=inner), (interval, *body.time))
 
 
 def timed_sequence(parts: Iterable[Timed]) -> Timed:

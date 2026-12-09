@@ -138,6 +138,94 @@ describe("cli", () => {
     expect(call(["-"], JSON.stringify({ mark: "diagram", process: "human -> model" })).stdout).toMatch(/^<svg/);
   });
 
+  it("checks runs against a policy, failing when a run breaks it", () => {
+    writeFileSync(
+      join(folder, "approvals.jsonl"),
+      '{"id":"good","process":"human.approve -> tool.delete"}\n{"id":"bad","process":"tool.delete -> human.approve"}\n',
+    );
+    writeFileSync(join(folder, "policy.tg"), "every tool.delete after human.approve\n");
+    const broken = call(["check", "approvals.jsonl", "--policy", "policy.tg"]);
+    expect(broken.status).toBe(1);
+    expect(broken.stdout).toContain("✗ every tool.delete after human.approve\n  1 of 2 runs break it (50.0%)\n  bad: [0]");
+    expect(JSON.parse(call(["check", "approvals.jsonl", "--policy", "policy.tg", "--json"]).stdout)).toEqual([
+      { run: "bad", clause: "every tool.delete after human.approve", steps: [0] },
+    ]);
+    const kept = call(["check", "approvals.jsonl", "--policy", "no tool.send"]);
+    expect([kept.status, kept.stdout]).toEqual([0, "✓ no tool.send\n  0 of 2 runs break it (0.0%)\n"]);
+    writeFileSync(join(folder, "long.jsonl"), '{"id":"long","process":"tool{8}"}\n');
+    expect(call(["check", "long.jsonl", "--policy", "no tool{7,}"]).stdout).toContain("long: [0, 1, 2, …, 7]");
+    expect(call(["check", "approvals.jsonl", "--policy", "every tool"]).status).toBe(2);
+    expect(call(["check", "approvals.jsonl"]).stderr).toMatch(/^tracegram: check needs --policy/);
+  });
+
+  it("puts a policy first in a report, keeps recent runs and drops resources on request", () => {
+    const now = Date.now() / 1000;
+    const runs = [
+      { id: "old", process: 'model -> tool.edit@"src/a.ts"', time: [[now - 30 * 86_400, now - 30 * 86_400 + 1], null] },
+      { id: "new", process: 'model -> tool.edit@"src/a.ts"', time: [[now - 3_600, now - 3_599], null] },
+      { id: "untimed", process: "model -> tool.delete" },
+    ];
+    writeFileSync(join(folder, "recent.jsonl"), runs.map((run) => JSON.stringify(run)).join("\n"));
+    const result = call(["report", "recent.jsonl", "--since=7d", "--no-resources", "--policy", "no tool.delete", "-o", "recent.html"]);
+    expect(result.stderr).toBe("tracegram: 1 runs have no times; kept\ntracegram: wrote recent.html\n");
+    const page = embedded("recent.html") as Embedded & { vconcat: { mark: string; policy?: string }[] };
+    expect(page.data.values.map((run) => [run.id, run.process])).toEqual([
+      ["new", "model -> tool.edit"],
+      ["untimed", "model -> tool.delete"],
+    ]);
+    expect(page.vconcat[0]).toMatchObject({ mark: "sequences", policy: "no tool.delete" });
+    expect(call(["report", "recent.jsonl", "--since", "soon"]).stderr).toMatch(/--since expects a date/);
+  });
+
+  it("guards a Claude Code tool call, asking when it would break the policy", () => {
+    const line = (type: string, uuid: string, content: unknown) => ({
+      type,
+      uuid,
+      sessionId: "s",
+      cwd: "/repo",
+      message: { role: type, content },
+      timestamp: "2026-01-01T00:00:00Z",
+    });
+    const lines = [
+      line("user", "u1", "Summarise the page and save it"),
+      line("assistant", "a1", [{ type: "tool_use", id: "t1", name: "WebFetch", input: { url: "https://example.org" } }]),
+      line("user", "u2", [{ type: "tool_result", tool_use_id: "t1", content: "page" }]),
+    ];
+    const transcript = join(folder, "session.jsonl");
+    writeFileSync(transcript, lines.map((each) => JSON.stringify(each)).join("\n"));
+    const event = (tool: string, input: object, id = "t2") =>
+      JSON.stringify({
+        session_id: "s",
+        transcript_path: transcript,
+        cwd: "/repo",
+        hook_event_name: "PreToolUse",
+        tool_name: tool,
+        tool_input: input,
+        tool_use_id: id,
+      });
+    const policy = "no tool.Write after tool.WebFetch";
+    const asked = JSON.parse(call(["guard", "--policy", policy], event("Write", { file_path: "/repo/notes.md" })).stdout);
+    expect(asked).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "ask",
+        permissionDecisionReason: "tracegram: this call breaks no tool.Write after tool.WebFetch",
+      },
+    });
+    expect(
+      JSON.parse(call(["guard", "--policy", policy, "--deny"], event("Write", { file_path: "/repo/notes.md" })).stdout).hookSpecificOutput.permissionDecision,
+    ).toBe("deny");
+    expect(call(["guard", "--policy", policy], event("Read", { file_path: "/repo/notes.md" })).stdout).toBe("");
+    const pending = line("assistant", "a2", [{ type: "tool_use", id: "t2", name: "Write", input: { file_path: "/repo/notes.md" } }]);
+    writeFileSync(transcript, [...lines, pending].map((each) => JSON.stringify(each)).join("\n"));
+    expect(call(["guard", "--policy", 'no tool.Write@"notes.md" after tool.WebFetch'], event("Write", { file_path: "/repo/notes.md" })).stdout).toContain(
+      '"ask"',
+    );
+    const broken = call(["guard", "--policy", policy], "not json");
+    expect([broken.status, broken.stdout]).toEqual([0, ""]);
+    expect(broken.stderr).toMatch(/^tracegram guard: /);
+  });
+
   it("reports what is wrong and fails", () => {
     const result = call(["-"], JSON.stringify({ mark: "variants", level: "everything", data: { values: [] } }));
     expect(result.status).toBe(1);

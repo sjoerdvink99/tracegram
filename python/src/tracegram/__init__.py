@@ -19,7 +19,8 @@ from .chart import (
     vconcat,
 )
 from .corpus import Corpus, Diff
-from .parser import ParseError, parse
+from .parser import ParseError, parse, parse_policy
+from .policy import Violation, check
 from .sample import sample
 from .semantics import Hit, conforms, find
 from .standards import (
@@ -30,11 +31,11 @@ from .standards import (
     to_process_tree,
     to_xes,
 )
-from .syntax import ACTORS, MAX_DEPTH, MAX_STEPS, Alt, Node, Par, Rep, Repeat, Seq, Sig, Step
+from .syntax import ACTORS, MAX_DEPTH, MAX_STEPS, Alt, Gap, Node, Par, Rep, Repeat, Seq, Sig, Step
 from .tables import Tables, tables
 from .trace import Trace, TraceError, is_ground, size, trace
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ACTORS",
@@ -46,6 +47,7 @@ __all__ = [
     "Chart",
     "Corpus",
     "Diff",
+    "Gap",
     "Hit",
     "Node",
     "Par",
@@ -58,9 +60,11 @@ __all__ = [
     "Tables",
     "Trace",
     "TraceError",
+    "Violation",
     "__version__",
     "abstract",
     "activities",
+    "check",
     "conforms",
     "diagram",
     "distribution",
@@ -73,6 +77,7 @@ __all__ = [
     "icicle",
     "is_ground",
     "parse",
+    "parse_policy",
     "projection",
     "read",
     "report",

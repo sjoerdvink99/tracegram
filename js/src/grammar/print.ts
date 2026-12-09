@@ -1,4 +1,6 @@
-import type { Node, Rep, Repeat, Sig, Step } from "./ast";
+import type { Clause, Node, Policy, Rep, Repeat, Sig, Step } from "./ast";
+
+const IDENTIFIER = /^\$?[A-Za-z_][A-Za-z0-9_]*$/;
 
 export const rep = ({ role, medium, many }: Rep) => `${role}${medium ? `:${medium}` : ""}${many ? "[]" : ""}`;
 
@@ -7,7 +9,10 @@ export function signature({ inputs, outputs }: Sig): string {
   return `(${parts.filter(Boolean).join(" ")})`;
 }
 
-const head = (node: Step) => `${node.actor}${node.name ? `.${node.name}` : ""}${node.sig ? signature(node.sig) : ""}`;
+export const key = (value: string) => (IDENTIFIER.test(value) ? value : JSON.stringify(value));
+
+const head = (node: Step) =>
+  `${node.negated ? "~" : ""}${node.actor}${node.name ? `.${node.name}` : ""}${node.resource ? `@${key(node.resource)}` : ""}${node.sig ? signature(node.sig) : ""}`;
 
 export const label = (node: Step) => head(node) + (node.failed ? "!" : "");
 
@@ -22,24 +27,32 @@ function bound({ lo, hi, parallel }: Repeat): string {
   return lo === hi ? `{${lo}}` : `{${lo},${hi ?? ""}}`;
 }
 
-export const print = (node: Node): string => within(node, 0);
+const OPERATORS = { seq: " -> ", par: " || ", alt: " | " } as const;
 
-function within(node: Node, outer: number): string {
-  const [text, precedence] = format(node);
-  return precedence < outer ? `(${text})` : text;
-}
-
-function format(node: Node): [string, number] {
+export function print(node: Node): string {
   switch (node.t) {
     case "step":
-      return [node.body ? `${head(node)}{ ${within(node.body, 0)} }${node.failed ? "!" : ""}` : label(node), 4];
+      return node.body ? `${head(node)}{ ${print(node.body)} }${node.failed ? "!" : ""}` : label(node);
     case "repeat":
-      return [within(node.node, 3) + bound(node), 3];
-    case "par":
-      return [node.items.map((item) => within(item, 3)).join(" || "), 2];
-    case "seq":
-      return [node.items.map((item) => within(item, 2)).join(" -> "), 1];
-    case "alt":
-      return [node.items.map((item) => within(item, 1)).join(" | "), 0];
+      return (node.node.t === "gap" ? "(...)" : wrapped(node.node)) + bound(node);
+    case "gap":
+      return "...";
+    default:
+      return node.items.map(wrapped).join(OPERATORS[node.t]);
   }
 }
+
+const wrapped = (node: Node) => (node.t === "seq" || node.t === "par" || node.t === "alt" ? `(${print(node)})` : print(node));
+
+export function printClause(clause: Clause): string {
+  switch (clause.t) {
+    case "design":
+      return print(clause.process);
+    case "absent":
+      return `no ${print(clause.pattern)}`;
+    case "rule":
+      return `${clause.every ? "every" : "no"} ${print(clause.left)} ${clause.order} ${print(clause.right)}`;
+  }
+}
+
+export const printPolicy = (policy: Policy) => policy.map(printClause).join(" & ");

@@ -8,7 +8,7 @@ import tracegram
 CASES = json.loads((Path(__file__).parents[2] / "grammar" / "standards.json").read_text())
 MAPPINGS = json.loads((Path(__file__).parents[2] / "grammar" / "mappings.json").read_text())
 SPEC = (
-    "model -> (tool.search | tool.fetch) -> (model -> tool.write!? || code.check)* -> agent.review{ model -> human? }"
+    "model -> (tool.search | tool.fetch) -> (model -> (tool.write!? || code.check))* -> agent.review{ model -> human? }"
 )
 
 
@@ -59,6 +59,13 @@ def test_process_tree_text():
         tracegram.to_process_tree("model -> (tool.a || tool.b) -> (model | human)?")
         == "->( 'model', +( 'tool.a', 'tool.b' ), X( tau, X( 'model', 'human' ) ) )"
     )
+
+
+@pytest.mark.parametrize("pattern", ["_", "model -> ...", "~tool", "tool.$x", "tool@$f"])
+@pytest.mark.parametrize("export", [tracegram.to_process_tree, tracegram.to_bpmn])
+def test_patterns_have_no_process_model(export, pattern):
+    with pytest.raises(ValueError, match=r"no (process tree|BPMN) equivalent"):
+        export(pattern)
 
 
 pm4py = pytest.importorskip("pm4py")

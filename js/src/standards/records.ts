@@ -60,6 +60,12 @@ function parse(content: string): unknown[] {
   }
 }
 
+export function resource(value: unknown): string | null {
+  const found = text(value);
+  if (!found) return null;
+  return found.startsWith("$") ? `./${found}` : found;
+}
+
 export function text(value: unknown): string | null {
   if (typeof value === "string") return value;
   if (typeof value !== "number" || !Number.isFinite(value)) return null;

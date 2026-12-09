@@ -5,6 +5,7 @@ const schema = createGenerator({ path: "src/spec.ts", type: "Spec", skipTypeChec
 
 Object.assign(schema.definitions, {
   Expression: { type: "string", description: "An expression in the tracegram process grammar." },
+  PolicyText: { type: "string", description: "A policy in the tracegram grammar: designs and rules joined by &." },
   Color: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" },
   Count: { type: "integer", minimum: 1 },
   Name: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_]*$" },

@@ -8,8 +8,9 @@ edit_uri: edit/main/docs/
 nav:
   - Home: index.md
   - Quickstart: quickstart.md
-  - Use cases: cases.md
   - Guide:
+      - Your own runs: local.md
+      - Use cases: cases.md
       - Grammar: grammar.md
       - Tables: tables.md
       - Data: data.md

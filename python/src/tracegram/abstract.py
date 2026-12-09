@@ -32,7 +32,7 @@ def project(node: Node, level: str) -> Node:
             body = project(node.body, level) if node.body is not None else None
             if level == "full":
                 return replace(node, body=body)
-            return replace(node, name=node.name if level == "names" else None, sig=None, body=body)
+            return replace(node, name=node.name if level == "names" else None, resource=None, sig=None, body=body)
         case Seq():
             return seq(*(project(item, level) for item in node.items))
         case Par():

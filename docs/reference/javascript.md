@@ -37,6 +37,8 @@ A `TracedRun` is `{ id, process, time, agent?, group? }`, with one `[start, end]
 | `isGround(node)`, `size(node)` | whether a node is a trace, and its number of steps |
 | `conforms(run, spec)` | `true` when the run is in the spec's language |
 | `find(run, query)` | `Hit[]`: the `text` of each match and the positions of its `steps` |
+| `parsePolicy(text)`, `printPolicy(policy)` | a `Policy`, an array of clauses, and its canonical text |
+| `check(run, policy, { partial? })` | `Violation[]`: the `clause` each breaks and the positions of its `steps`; with `partial`, only what no continuation can repair |
 | `abstract(node, level?, loops?)`, `fold(node)` | a coarser node; `level` is `full`, `names` or `actors`, `loops` is `count` or `fold` |
 | `seq`, `par`, `alt`, `repeat`, `step` | node constructors; `repeat(node, lo, hi, parallel?)` |
 | `steps(node)` | every step with its depth, in order |
@@ -45,7 +47,7 @@ Constants: `ACTORS`, `LEVELS`, `LOOPS`, `MAX_DEPTH`, `MAX_STEPS`, `DEFAULT_CONFI
 
 ## Types
 
-`Spec`, `UnitSpec`, `DiagramSpec`, `TimelineSpec`, `IcicleSpec`, `VariantsSpec`, `TransitionsSpec`, `GraphSpec`, `FoldingSpec`, `LeveledSpec`, `CorpusSpec`, `Counting`, `SankeySpec`, `ActivitiesSpec`, `SequencesSpec`, `VConcatSpec`, `HConcatSpec`, `FacetSpec`, `Facet`, `Panel`, `Views`, `ConfigSpec`, `Data`, `InlineData`, `UrlData`, `Format`, `Transform`, `FilterTransform`, `Predicate`, `EqualPredicate`, `OneOfPredicate`, `RangePredicate`, `ValidPredicate`, `AndPredicate`, `OrPredicate`, `NotPredicate`, `Scalar`, `Mapping`, `GroupChannel`, `Sourced`, `ActorChannel`, `NameChannel`, `FailedChannel`, `TimeChannel`, `TimeUnit`, `FieldName`, `Interval`, `Param`, `Name`, `Node`, `Step`, `View`, `ViewEvent`, `Selection`, `Listener`, `TracedRun`, `Tables`, `RunRow`, `VariantRow`, `TokenRow`, `StepRow`, `PairRow`, `TimeRow`.
+`Spec`, `UnitSpec`, `DiagramSpec`, `TimelineSpec`, `IcicleSpec`, `VariantsSpec`, `TransitionsSpec`, `GraphSpec`, `FoldingSpec`, `LeveledSpec`, `CorpusSpec`, `Counting`, `SankeySpec`, `ActivitiesSpec`, `SequencesSpec`, `VConcatSpec`, `HConcatSpec`, `FacetSpec`, `Facet`, `Panel`, `Views`, `ConfigSpec`, `Data`, `InlineData`, `UrlData`, `Format`, `Transform`, `FilterTransform`, `Predicate`, `EqualPredicate`, `OneOfPredicate`, `RangePredicate`, `ValidPredicate`, `AndPredicate`, `OrPredicate`, `NotPredicate`, `Scalar`, `Mapping`, `GroupChannel`, `Sourced`, `ActorChannel`, `NameChannel`, `FailedChannel`, `TimeChannel`, `TimeUnit`, `FieldName`, `Interval`, `Param`, `Name`, `PolicyText`, `Node`, `Step`, `Gap`, `Policy`, `Clause`, `Order`, `Violation`, `CheckOptions`, `View`, `ViewEvent`, `Selection`, `Listener`, `TracedRun`, `Tables`, `RunRow`, `VariantRow`, `TokenRow`, `StepRow`, `PairRow`, `TimeRow`.
 
 The JSON Schema is `tracegram/view.schema.json`.
 

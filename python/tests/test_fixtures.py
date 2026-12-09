@@ -65,6 +65,27 @@ def test_designs(spec, level, loops, expected):
     assert str(tracegram.abstract(spec, level, loops)) == expected
 
 
+@pytest.mark.parametrize("text", FIXTURES["policies"])
+def test_policies(text):
+    assert tracegram.syntax.policy_text(tracegram.parse_policy(text)) == text
+
+
+@pytest.mark.parametrize("text", FIXTURES["policyErrors"])
+def test_policy_errors(text):
+    with pytest.raises(tracegram.ParseError):
+        tracegram.parse_policy(text)
+
+
+@pytest.mark.parametrize(("run", "policy", "expected"), FIXTURES["check"])
+def test_check(run, policy, expected):
+    assert [[v.clause, list(v.steps)] for v in tracegram.check(run, policy)] == expected
+
+
+@pytest.mark.parametrize(("run", "policy", "expected"), FIXTURES["partial"])
+def test_partial(run, policy, expected):
+    assert [[v.clause, list(v.steps)] for v in tracegram.check(run, policy, partial=True)] == expected
+
+
 def test_abstract_rejects_an_unknown_level():
     with pytest.raises(ValueError, match="level"):
         tracegram.abstract("model", "everything")
