@@ -23,7 +23,13 @@
     "(model -> tool) | human",
     "tool.read@notes",
     "model -> (...)* -> tool",
-    "tool.read@\"\\ud800 é\""
+    "tool.read@\"\\ud800 é\"",
+    "tool.\"web-search\"@\"src/a b.ts\" -> agent.\"Web Surfer\"{ model }",
+    "model{2}{3}",
+    "model?*",
+    "model!*",
+    "~tool{ model }",
+    "tool[2]{3}"
   ],
   "canonical": [
     ["model{0,1} -> tool{0,}", "model? -> tool*"],
@@ -32,45 +38,66 @@
     ["agent{ model }{2}", "agent{ model }{2}"],
     ["model[0,] -> tool[2,2]", "model[] -> tool[2]"],
     ["tool{1,} -> tool[1,]", "tool+ -> tool[1,]"],
-    ["tool.read@\"notes\"", "tool.read@notes"]
+    ["tool.read@\"notes\"", "tool.read@notes"],
+    ["tool.\"search\"@\"notes\"", "tool.search@notes"],
+    ["model(=>)", "model()"],
+    ["tool.$x @ $f", "tool.$x@$f"]
   ],
   "errors": [
-    "model ->",
-    "robot",
-    "model{3,1}",
-    "tool[x]",
-    "(model",
-    "model -> -> tool",
-    "model $",
-    "(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((model)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
-    "agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ model } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }",
-    "model{100001}",
-    "model[9999999999999999999999999999999999999999]",
-    "model{٣}",
-    "model -> tool",
-    "tool.séarch",
-    "",
-    "model[3,1]",
-    "model[,2]",
-    "model{}",
-    "model[1,2,3]",
-    "model -> tool || code",
-    "model.route -> agent.a | agent.b",
-    "tool.a || tool.b | tool.c",
-    "~(model -> tool)",
-    "~_",
-    "...*",
-    "...{2}",
-    "tool@\"$x\"",
-    "tool@\"open",
-    "tool@\"bad \\q\"",
-    "every tool after human",
-    "model & tool",
-    "no tool",
-    "tool.$",
-    "tool@",
-    "~...",
-    "tool@\"\""
+    ["model ->", 8, "expected a step, found end of input"],
+    ["robot", 0, "unknown actor 'robot', expected one of model, tool, agent, human, code"],
+    ["model{3,1}", 5, "empty bound {3,1}"],
+    ["tool[x]", 5, "expected a count, found 'x'"],
+    ["(model", 6, "expected ')', found end of input"],
+    ["model -> -> tool", 9, "expected a step, found '->'"],
+    ["model $", 6, "unexpected character"],
+    [
+      "(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((model)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+      64,
+      "nested more than 64 levels deep"
+    ],
+    [
+      "agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ agent{ model } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }",
+      453,
+      "nested more than 64 levels deep"
+    ],
+    ["model{100001}", 6, "count above 100000"],
+    ["model[9999999999999999999999999999999999999999]", 6, "count above 100000"],
+    ["model{٣}", 6, "unexpected character"],
+    ["model -> tool", 5, "unexpected character"],
+    ["tool.séarch", 6, "unexpected character"],
+    ["", 0, "expected a step, found end of input"],
+    ["model[3,1]", 5, "empty bound [3,1]"],
+    ["model[,2]", 6, "expected a count, found ','"],
+    ["model{}", 6, "expected a count, found '}'"],
+    ["model[1,2,3]", 9, "expected ']', found ','"],
+    ["model -> tool || code", 14, "cannot mix \"->\" and \"||\" without parentheses"],
+    ["model.route -> agent.a | agent.b", 23, "cannot mix \"->\" and \"|\" without parentheses"],
+    ["tool.a || tool.b | tool.c", 17, "cannot mix \"||\" and \"|\" without parentheses"],
+    ["~(model -> tool)", 0, "'~' applies to one step, not to a group"],
+    ["~_", 0, "'~_' matches no step"],
+    ["...*", 3, "'...' already matches any number of steps"],
+    ["...{2}", 3, "'...' already matches any number of steps"],
+    ["tool@\"$x\"", 5, "a quoted key cannot start with '$', which marks a variable"],
+    ["tool@\"open", 5, "unexpected character"],
+    ["tool@\"bad \\q\"", 5, "invalid string"],
+    ["every tool after human", 0, "'every' starts a rule, which belongs in a policy"],
+    ["model & tool", 6, "expected end of input, found '&'"],
+    ["no tool", 0, "'no' starts a rule, which belongs in a policy"],
+    ["tool.$", 5, "unexpected character"],
+    ["tool@", 5, "expected a name, found end of input"],
+    ["~...", 1, "expected a step, found '...'"],
+    ["tool@\"\"", 5, "a key cannot be empty"],
+    ["tool.\"$x\"", 5, "a quoted key cannot start with '$', which marks a variable"],
+    ["tool.\"\"", 5, "a key cannot be empty"],
+    ["model(a b)", 8, "expected ')', found 'b'"],
+    ["model(a:)", 8, "expected a name, found ')'"],
+    ["model(a[)", 8, "expected ']', found ')'"],
+    ["model(=> =>)", 9, "expected a name, found '=>'"],
+    ["model{,2}", 6, "expected a count, found ','"],
+    ["agent{}", 6, "expected a count, found '}'"],
+    ["tool.$ x", 5, "unexpected character"],
+    ["tool.$x.y", 7, "expected end of input, found '.'"]
   ],
   "conforms": [
     ["model -> tool -> model -> (tool.a || tool.b) -> model", "(model -> tool[])* -> model", true],
@@ -136,7 +163,14 @@
     ["tool.grep! -> model -> tool.ls!", "tool.$x! -> model -> tool.$x!", false],
     ["model", "tool.$x* -> model", true],
     ["model -> tool.x", "... -> tool.$x", true],
-    ["model -> (tool.x || tool.y)", "model -> (tool.$x || ...)", true]
+    ["model -> (tool.x || tool.y)", "model -> (tool.$x || ...)", true],
+    ["tool.\"web-search\"", "tool.\"web-search\"", true],
+    ["tool.\"web-search\"", "tool.web_search", false],
+    ["tool.s(q => hit:doc)", "tool.s(=> hit:doc[])", false],
+    ["tool.s(q:text)", "tool.s(q:img)", false],
+    ["tool.s", "tool()", false],
+    ["tool.s(q)", "tool(q)", true],
+    ["tool.s(q:text => hit:doc[])", "tool(q => hit:doc)", true]
   ],
   "find": [
     ["model -> agent{ model -> tool! -> model -> tool! -> model -> tool! } -> model", "(model -> tool!){3,}", ["(model -> tool!){3}"]],
@@ -147,51 +181,14 @@
     ["model -> tool! -> model -> tool -> model", "_! -> ...", ["tool! -> model -> tool -> model"]],
     ["model -> tool.grep! -> model -> tool.grep! -> model -> tool.ls!", "tool.$x! -> model -> tool.$x!", ["tool.grep! -> model -> tool.grep!"]],
     ["model -> tool.edit@a -> model -> tool.edit@b", "tool.edit@b", ["tool.edit@b"]],
-    ["model -> tool.delete -> human -> tool.delete", "~human -> tool.delete", ["model -> tool.delete"]]
+    ["model -> tool.delete -> human -> tool.delete", "~human -> tool.delete", ["model -> tool.delete"]],
+    ["tool.\"a b\"! -> model -> tool.\"a b\"!", "tool.$x! -> model -> tool.$x!", ["tool.\"a b\"! -> model -> tool.\"a b\"!"]]
   ],
   "fold": [
     ["model -> tool -> model -> tool -> model", "(model -> tool){2} -> model"],
     ["tool.a || tool.a || tool.b", "tool.a[2] || tool.b"],
     ["model -> tool -> model -> tool -> model -> (tool || tool) -> model", "(model -> tool){2} -> model -> tool[2] -> model"],
     ["model -> model -> model -> tool -> model -> model -> model -> tool", "(model{3} -> tool){2}"]
-  ],
-  "abstract": [
-    [
-      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
-      "full",
-      "count",
-      "model -> tool.read(q => r) -> model -> (tool.grep! || tool.read) -> model"
-    ],
-    [
-      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
-      "names",
-      "count",
-      "model -> tool.read -> model -> (tool.grep! || tool.read) -> model"
-    ],
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "actors", "count", "model -> tool -> model -> (tool! || tool) -> model"],
-    ["model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model", "actors", "fold", "(model -> tool[])+ -> model"],
-    [
-      "human.user -> agent.orchestrator{ model -> agent.researcher{ model -> tool.search -> model } -> agent.writer{ model -> tool.draft! -> model -> tool.draft -> model } -> model } -> human.user",
-      "actors",
-      "fold",
-      "human -> agent{ model -> agent{ (model -> tool)+ -> model }+ -> model } -> human"
-    ],
-    [
-      "model -> tool.read(q => r) -> model -> (tool.read || tool.grep!) -> model",
-      "names",
-      "fold",
-      "model -> tool.read -> model -> (tool.grep! || tool.read) -> model"
-    ],
-    ["model -> tool.edit! -> model -> tool.edit! -> model", "actors", "fold", "(model -> tool!)+ -> model"],
-    [
-      "model -> tool.search -> model -> tool.open -> model -> tool.search -> model -> tool.open -> model -> tool.edit",
-      "names",
-      "fold",
-      "(model -> tool.search -> model -> tool.open)+ -> model -> tool.edit"
-    ],
-    ["model -> tool.edit@a -> model -> tool.edit@b -> model", "full", "count", "model -> tool.edit@a -> model -> tool.edit@b -> model"],
-    ["model -> tool.edit@a -> model -> tool.edit@b -> model", "names", "count", "(model -> tool.edit){2} -> model"],
-    ["model -> tool! -> model! -> tool", "actors", "fold", "(model -> tool)+"]
   ],
   "traces": [
     ["model -> tool[2]", 3],
@@ -215,21 +212,6 @@
     ["tool@$f", null],
     ["tool.edit@\"src/a.ts\"", 1]
   ],
-  "designs": [
-    [
-      "model.plan -> (tool.read(q => r) | agent.worker{ model -> tool.x }) -> model*",
-      "names",
-      "count",
-      "model.plan -> (tool.read | agent.worker{ model -> tool.x }) -> model*"
-    ],
-    ["model.plan -> (tool.read(q => r) | agent.worker{ model -> tool.x }) -> model*", "actors", "count", "model -> (tool | agent{ model -> tool }) -> model*"],
-    ["(model -> tool.a)* -> (tool.b || tool.c)[2,3] -> human?", "actors", "count", "(model -> tool)* -> tool[2][2,3] -> human?"],
-    ["model -> (tool.a || tool.b) -> model -> (tool.a || tool.b!) -> model", "actors", "fold", "(model -> tool[])+ -> model"],
-    ["model -> tool[2] -> model -> tool[3] -> model -> tool -> model", "actors", "fold", "(model -> tool[1,3])+ -> model"],
-    ["model -> tool[2] -> model -> tool[3] -> model", "actors", "count", "model -> tool[2] -> model -> tool[3] -> model"],
-    ["model.plan -> ... -> tool.read@a(q => r)", "names", "count", "model.plan -> ... -> tool.read"],
-    ["(model -> ...)* -> model", "actors", "fold", "(model -> ...)* -> model"]
-  ],
   "positions": [
     ["model -> tool! -> model -> tool! -> model", "(model -> tool!){2,}", [[0, 1, 2, 3]]],
     ["model -> agent{ model -> tool -> model } -> model", "tool", [[3]]],
@@ -249,16 +231,17 @@
     "every tool.edit after tool.read@$f"
   ],
   "policyErrors": [
-    "every (tool -> model) after human",
-    "no tool -> model after human",
-    "every tool",
-    "every tool after",
-    "tool &",
-    "every tool beside human",
-    "no",
-    "& tool",
-    "every ~_ after tool",
-    "no tool after (human -> model)"
+    ["every (tool -> model) after human", 6, "a rule relates one step to another"],
+    ["no tool -> model after human", 3, "a rule relates one step to another"],
+    ["every tool", 10, "expected after, before or with, found end of input"],
+    ["every tool after", 16, "expected a step, found end of input"],
+    ["tool &", 6, "expected a step, found end of input"],
+    ["every tool beside human", 11, "expected after, before or with, found 'beside'"],
+    ["no", 2, "expected a step, found end of input"],
+    ["& tool", 0, "expected a step, found '&'"],
+    ["every ~_ after tool", 6, "'~_' matches no step"],
+    ["no tool after (human -> model)", 14, "a rule relates one step to another"],
+    ["every tool before", 17, "expected a step, found end of input"]
   ],
   "check": [
     ["human.approve -> tool.delete", "every tool.delete after human.approve", []],

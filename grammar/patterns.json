@@ -1,0 +1,9 @@
+[
+  {
+    "name": "two agents change one file at once",
+    "policy": "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
+    "together": true
+  },
+  { "name": "retries a tool that just failed", "policy": "no tool.$x! -> model -> tool.$x!", "together": false },
+  { "name": "fails three times in a row", "policy": "no (tool! -> model){3,}", "together": false }
+]

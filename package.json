@@ -1,0 +1,60 @@
+{
+  "name": "tracegram",
+  "version": "0.2.1",
+  "description": "See what your agent does, live in your terminal, in a grammar of agent processes.",
+  "license": "MIT",
+  "author": "Sjoerd Vink",
+  "homepage": "https://github.com/sjoerdvink99/tracegram#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sjoerdvink99/tracegram.git"
+  },
+  "bugs": "https://github.com/sjoerdvink99/tracegram/issues",
+  "type": "module",
+  "keywords": [
+    "agents",
+    "claude-code",
+    "codex",
+    "cli",
+    "terminal",
+    "observability",
+    "llm",
+    "traces",
+    "opentelemetry",
+    "grammar"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "tracegram": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run --coverage",
+    "lint": "tsc --noEmit && eslint . && prettier --check src test",
+    "format": "prettier --write src test",
+    "check": "npm run lint && npm test && npm run build && git diff --exit-code -- plugin/hooks",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "esbuild": "^0.25.12",
+    "eslint": "^9.39.5",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.1",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    }
+  }
+}

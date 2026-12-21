@@ -5,7 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,32 +15,6 @@ concurrency:
 
 jobs:
   check:
-    name: check (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: "**/package-lock.json"
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: python/pyproject.toml
-      - run: make install
-      - run: make check
-      - run: make docs
-        if: matrix.python != '3.10'
-
-  package:
-    name: package
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -50,25 +23,38 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: js/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
+  package:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
       - uses: astral-sh/setup-uv@v6
-      - run: npm ci && npm pack --pack-destination "$RUNNER_TEMP"
-        working-directory: js
-      - run: uv build python --out-dir "$RUNNER_TEMP/dist"
+      - run: npm ci
+      - run: mkdir packed && npm pack --pack-destination packed
+      - run: uv build python --out-dir packed
+      - run: echo '{"process":"human -> model -> tool.search!"}' > packed/run.jsonl
       - name: The npm package works as installed
-        working-directory: ${{ runner.temp }}
+        working-directory: packed
         run: |
           npm init -y > /dev/null
           npm install ./tracegram-*.tgz
-          npx tracegram --version
-          npx tracegram "(model -> tool[])* -> model" -o loop.svg
-          node --input-type=module -e 'import { compile } from "tracegram"; compile({ mark: "diagram", process: "model" });'
-          test -s node_modules/tracegram/dist/view.schema.json
+          npx tracegram live run.jsonl
+          npx tracegram find 'tool!' run.jsonl
       - name: The Python package works as installed
-        working-directory: ${{ runner.temp }}
+        working-directory: packed
         run: |
-          uv venv wheel
-          uv pip install --python wheel "tracegram[save] @ file://$(ls "$PWD"/dist/*.whl)"
-          wheel/bin/tracegram --version
-          wheel/bin/tracegram "(model -> tool[])* -> model" -o loop.png
-          wheel/bin/python -c 'import tracegram; tracegram.Chart({"mark": "diagram", "process": "model"}).to_svg()'
+          uvx --from ./tracegram-*.whl tracegram live run.jsonl
+          uvx --from ./tracegram-*.whl tracegram find 'tool!' run.jsonl

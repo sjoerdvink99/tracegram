@@ -1,99 +1,14 @@
-from .abstract import LEVELS, LOOPS, abstract, fold
-from .chart import (
-    Chart,
-    activities,
-    diagram,
-    distribution,
-    durations,
-    graph,
-    handoffs,
-    hconcat,
-    icicle,
-    projection,
-    report,
-    sankey,
-    sequences,
-    timeline,
-    transitions,
-    variants,
-    vconcat,
-)
-from .corpus import Corpus, Diff
-from .parser import ParseError, parse, parse_policy
-from .policy import Violation, check
-from .sample import sample
-from .semantics import Hit, conforms, find
-from .standards import (
-    read,
-    to_bpmn,
-    to_ocel,
-    to_otel,
-    to_process_tree,
-    to_xes,
-)
-from .syntax import ACTORS, MAX_DEPTH, MAX_STEPS, Alt, Gap, Node, Par, Rep, Repeat, Seq, Sig, Step
-from .tables import Tables, tables
-from .trace import Trace, TraceError, is_ground, size, trace
+import sys
+from pathlib import Path
 
-__version__ = "0.2.1"
+from nodejs_wheel import node
 
-__all__ = [
-    "ACTORS",
-    "LEVELS",
-    "LOOPS",
-    "MAX_DEPTH",
-    "MAX_STEPS",
-    "Alt",
-    "Chart",
-    "Corpus",
-    "Diff",
-    "Gap",
-    "Hit",
-    "Node",
-    "Par",
-    "ParseError",
-    "Rep",
-    "Repeat",
-    "Seq",
-    "Sig",
-    "Step",
-    "Tables",
-    "Trace",
-    "TraceError",
-    "Violation",
-    "__version__",
-    "abstract",
-    "activities",
-    "check",
-    "conforms",
-    "diagram",
-    "distribution",
-    "durations",
-    "find",
-    "fold",
-    "graph",
-    "handoffs",
-    "hconcat",
-    "icicle",
-    "is_ground",
-    "parse",
-    "parse_policy",
-    "projection",
-    "read",
-    "report",
-    "sample",
-    "sankey",
-    "sequences",
-    "size",
-    "tables",
-    "timeline",
-    "to_bpmn",
-    "to_ocel",
-    "to_otel",
-    "to_process_tree",
-    "to_xes",
-    "trace",
-    "transitions",
-    "variants",
-    "vconcat",
-]
+PROGRAM = Path(__file__).parent / "program" / "dist" / "main.js"
+INTERRUPTED = 130
+
+
+def main() -> int:
+    try:
+        return node([str(PROGRAM), *sys.argv[1:]])
+    except KeyboardInterrupt:
+        return INTERRUPTED

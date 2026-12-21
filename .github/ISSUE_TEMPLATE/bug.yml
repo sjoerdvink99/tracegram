@@ -1,23 +1,22 @@
 name: Bug
-description: Something renders wrong, crashes, or disagrees between Python and TypeScript.
+description: Something is shown wrong or crashes.
 labels: [bug]
 body:
   - type: textarea
     id: input
     attributes:
-      label: Input
-      description: The smallest expression, spec or record that shows the problem.
-      render: json
+      label: What did you run?
+      description: The command, and the smallest expression or record that shows the problem. Leave out anything private.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected and actual
+      label: What did you expect, and what happened?
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version and environment
-      placeholder: tracegram version, and the browser, Node or Python version
+      label: Version
+      placeholder: tracegram --version, your system and terminal

@@ -1,0 +1,10 @@
+{
+  "name": "tracegram",
+  "description": "Watch your session live as a trace in a grammar, beside the chat, and find patterns in it.",
+  "author": {
+    "name": "Sjoerd Vink"
+  },
+  "homepage": "https://github.com/sjoerdvink99/tracegram#readme",
+  "repository": "https://github.com/sjoerdvink99/tracegram",
+  "license": "MIT"
+}

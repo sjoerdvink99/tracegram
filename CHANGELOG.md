@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+tracegram is now a terminal tool, with the grammar at its core.
+
+- **Live.** `tracegram` follows the newest Claude Code or Codex session of the folder you are in and writes it as an expression while it grows. Search it with a query or a policy.
+- **In Claude Code.** `/tracegram` shows the same view in a pane beside the chat, and `/tracegram:analyze` answers questions about your runs. It replaces the skills `/tracegram:tracegram` and `/tracegram:sessions`.
+- **Agents that collide.** Agents at work at the same time become one trace, `agent.a{ … } || agent.b{ … }`. The live view, `stats`, `check` and `guard` find two of them changing one file at once.
+- **`stats` and `find`.** Count steps, failures and patterns over all sessions, and search them with a query.
+- **No source needed.** `stats`, `find` and `check` read the sessions of the folder you are in when you name none, and any number of files, folders and URLs when you do.
+- **Quoted names.** A name, like a file, can be a quoted string: `tool."web-search"`. Parse errors say what was expected.
+- **Python.** `uvx tracegram` runs the same program as `npx tracegram`.
+- **Removed.** The views, the Vega compiler, `tracegram report`, the TypeScript and Python libraries, and the documentation site. Version 0.2 keeps them.
+- **Fixed.** Running and forked sub-agents of Claude Code are read correctly, and file names stay relative to the folder a session started in.
+
 ## 0.2.1 (2026-12-09)
 
 - **Fixes.** The npm package keeps its `tracegram` command: the release builds before it publishes, so npm no longer drops the `bin` it cannot find. 0.2.0 was published to PyPI only.

@@ -1,28 +1,15 @@
 cff-version: 1.2.0
 message: If you use this software in your research, please cite it.
 type: software
-title: "tracegram: A Grammar of Agent Processes, with Declarative Views Compiled to Vega"
+title: "tracegram: A Grammar of Agent Processes"
 abstract: >-
-  tracegram is a formal grammar of LLM agent processes, with declarative views
-  compiled to Vega. Every run of an agent becomes an expression over typed
-  actors with sequence, parallelism, choice, repetition, nested contexts and
-  failure, and the same syntax writes down designs, queries and policies that
-  runs are checked against. A JSON view spec maps the records agents already
-  log, in OpenTelemetry and other standards or in any shape, to those
-  expressions, abstracts and aggregates corpora of runs with defined units, and
-  compiles one of thirteen views to Vega.
+  tracegram is a formal grammar of LLM agent processes and a terminal tool that
+  shows, searches and checks the runs of agents in it. Every run becomes an
+  expression over typed actors with sequence, parallelism, choice, repetition,
+  nested contexts and failure. The same syntax writes designs, queries and
+  policies.
 authors:
   - family-names: Vink
     given-names: Sjoerd
-version: 0.2.1
-date-released: 2026-12-09
 license: MIT
-url: https://sjoerdvink99.github.io/tracegram/
 repository-code: https://github.com/sjoerdvink99/tracegram
-keywords:
-  - agents
-  - large language models
-  - visualization
-  - grammar
-  - process mining
-  - opentelemetry
