@@ -7,7 +7,8 @@ process  ::= term -> term -> …                                       sequence
            | term || term || …                                       parallel
            | term | term | …                                         choice
 term     ::= step | (process) | ... | term repeat
-step     ::= ~ actor .key @key (sig) {process} !                     all but actor optional
+step     ::= ~ actor .key @key (sig) {process} outcome               all but actor optional
+outcome  ::= ! | ~!                                                  failed, did not fail
 actor    ::= model | tool | agent | human | code | _
 key      ::= name | string | $name
 sig      ::= reps => reps                                            either side may be empty
@@ -33,10 +34,11 @@ A step is one thing an agent did. Its actor says what kind of thing:
 | `human` | input, approval or feedback | `human.approve` |
 | `code` | deterministic harness logic | `code.check` |
 
-Only the actor is required. `.` names the step, `@` the resource it touched, such as a file, a signature what went in and came out, a body `{ … }` the process that ran in its own context, and `!` that it failed:
+Only the actor is required. `.` names the step, `@` the file it touched or the command it ran, a signature what went in and came out, a body `{ … }` the process that ran in its own context, and `!` that it failed:
 
 ```text
 tool.Edit@"src/app.ts"!
+tool.Bash@"npm test"
 tool.search(query:text => hit:doc[])
 ```
 
@@ -93,9 +95,10 @@ Designs and queries may leave things open:
 | `_` | any one step, with its body |
 | `...` | any process, also none: steps, parallel blocks, nested agents |
 | `~tool.delete` | any one step that `tool.delete` does not match |
+| `tool~!` | a tool that did not fail; `tool` alone matches both |
 | `tool.$x`, `tool@$f` | a variable: every `$x` in one expression stands for the same key |
 
-`model.plan -> ... -> model.plan` is a plan made twice. `tool.$x! -> model -> tool.$x!` is the same tool failing twice in a row. `tool.Edit@$f! -> model -> tool.Read@$f` is a failed edit followed by reading that file. A variable ranges over the keys that occur in the run.
+`model.plan -> ... -> model.plan` is a plan made twice. `tool.$x@$f! -> ... -> tool.$x@$f~!` is a failure the agent recovered from. `tool.Edit@$f! -> model -> tool.Read@$f` is a failed edit followed by reading that file. A variable ranges over the keys that occur in the run.
 
 ## Traces, designs, queries and policies
 
@@ -108,12 +111,13 @@ One syntax does four jobs:
 | **query** | a pattern to find inside runs | `/`, `find` |
 | **policy** | designs and rules every run must keep | `/`, `check`, `guard` |
 
-You never write a trace. tracegram [reads](data.md) your records into one per run, such as `model -> tool.Read@"app.ts" -> model -> tool.Edit@"app.ts"! -> model`. Every expression prints back in one canonical form.
+You never write a trace. agentwatch [reads](data.md) your records into one per run, such as `model -> tool.Read@"app.ts" -> model -> tool.Edit@"app.ts"! -> model`. Every expression prints back in one canonical form.
 
-Matching follows three rules:
+Matching follows four rules:
 
 - A step matches any step at least as specific: `tool` matches `tool.search@"q.txt"(q => r)!`, `tool!` only failed tools, and `agent{ model }` an agent whose body it accepts.
 - Parallel branches match in any order: `tool.a || tool.b` accepts `tool.b || tool.a`.
+- In a query with `->`, a step also matches a parallel block that holds such a step. `tool.Edit@$f -> ... -> tool.Edit@$f` finds two edits of a file, also when the agent made other calls at the same time.
 - A query finds the longest match from the left, then continues after it, in every sequence of the run: its top level, each parallel branch and each body.
 
 A step is its position in the order the trace prints it, a step before its body. A run's times are listed in the same order.
@@ -136,13 +140,14 @@ every tool.delete after human.approve                  an approval gate
 no tool.send after tool.fetch(=> page:untrusted)       nothing goes out once untrusted input came in
 no (tool! -> model){3,}                                no three failures in a row
 every tool.Edit! before tool.Read                      a failed edit is followed by reading
+every tool.$x@$f! before tool.$x@$f~!                  every failure is recovered from
 no tool@$f with tool.Edit@$f                           no file is touched while another step edits it
 (model -> tool[])* -> model & no tool.Bash! with tool.Bash
 ```
 
-`no P` matches consecutive steps of one sequence; a rule relates two steps anywhere in the run, across parallel branches and nested agents. `tracegram check` prints each violation with its clause and its steps.
+`no P` matches consecutive steps of one sequence; a rule relates two steps anywhere in the run, across parallel branches and nested agents. `agentwatch check` prints each violation with its clause and its steps.
 
-[`tracegram guard`](usage.md#guard-a-session) checks a session that is still running, so it reports only what no continuation can repair: a design the run has already left, a `no` clause already broken, or an `every … after` without its earlier step.
+[`agentwatch guard`](usage.md#guard-a-session) checks a session that is still running, so it reports only what no continuation can repair: a design the run has already left, a `no` clause already broken, or an `every … after` without its earlier step.
 
 ## Meaning
 

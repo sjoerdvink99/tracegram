@@ -24,6 +24,19 @@ export function clipped(line: Line, columns: number): Line {
   });
 }
 
+const EIGHTHS = " ▏▎▍▌▋▊▉█";
+const HEIGHTS = " ▁▂▃▄▅▆▇█";
+const FULL = 8;
+
+const eighths = (share: number, cells: number): number => (share > 0 ? Math.max(1, Math.round(share * cells * FULL)) : 0);
+
+export function bar(share: number, columns: number): string {
+  const filled = eighths(share, columns);
+  return `${EIGHTHS[FULL].repeat(Math.floor(filled / FULL))}${EIGHTHS[filled % FULL].trim()}`.padEnd(columns);
+}
+
+export const height = (share: number): string => HEIGHTS[eighths(share, 1)];
+
 export const padded = (text: string, columns: number): string => (text.length > columns ? `${text.slice(0, columns - 1)}…` : text.padEnd(columns));
 
 const UUID = /^([0-9a-f]{8})-[0-9a-f-]{27}$/;

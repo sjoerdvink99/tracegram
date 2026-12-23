@@ -9,7 +9,9 @@ const FLAGS = {
   "no-resources": { type: "boolean" },
   json: { type: "boolean" },
   together: { type: "boolean" },
+  count: { type: "boolean" },
   deny: { type: "boolean" },
+  install: { type: "boolean" },
   version: { type: "boolean", short: "v" },
   help: { type: "boolean", short: "h" },
 } as const;

@@ -50,11 +50,11 @@ jobs:
         working-directory: packed
         run: |
           npm init -y > /dev/null
-          npm install ./tracegram-*.tgz
-          npx tracegram live run.jsonl
-          npx tracegram find 'tool!' run.jsonl
+          npm install ./agentwatch-*.tgz
+          npx agentwatch live run.jsonl
+          npx agentwatch find 'tool!' run.jsonl
       - name: The Python package works as installed
         working-directory: packed
         run: |
-          uvx --from ./tracegram-*.whl tracegram live run.jsonl
-          uvx --from ./tracegram-*.whl tracegram find 'tool!' run.jsonl
+          uvx --from ./agentwatch-*.whl agentwatch live run.jsonl
+          uvx --from ./agentwatch-*.whl agentwatch find 'tool!' run.jsonl

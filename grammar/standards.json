@@ -1687,7 +1687,7 @@
   {
     "standard": "Codex CLI",
     "reader": "codex",
-    "expected": "human -> model -> tool.shell! -> model -> tool.shell -> model -> tool.apply_patch -> model",
+    "expected": "human -> model -> tool.shell@pytest! -> model -> tool.shell -> model -> tool.apply_patch -> model",
     "input": [
       {
         "timestamp": "2026-01-01T00:00:00Z",
@@ -1910,7 +1910,7 @@
   {
     "standard": "Claude Code, forks that are still running",
     "reader": "claude_code",
-    "expected": "human -> model -> (agent.fork{ model -> tool.Bash -> model -> tool.Edit@\"js/a.ts\" } || agent.fork{ model -> tool.Edit@\"js/a.ts\" })",
+    "expected": "human -> model -> (agent.fork{ model -> tool.Bash@cd -> model -> tool.Edit@\"js/a.ts\" } || agent.fork{ model -> tool.Edit@\"js/a.ts\" })",
     "input": [
       {
         "type": "user",
@@ -2117,7 +2117,7 @@
   {
     "standard": "Claude Code, files",
     "reader": "claude_code",
-    "expected": "human -> model -> (tool.Glob@src || tool.Read@\"src/app.ts\") -> model -> tool.Edit@\"src/app.ts\"! -> model -> (tool.Bash || tool.Write@\"./$notes.md\") -> model -> tool.Read@\"/elsewhere/notes.txt\" -> model",
+    "expected": "human -> model -> (tool.Glob@src || tool.Read@\"src/app.ts\") -> model -> tool.Edit@\"src/app.ts\"! -> model -> (tool.Bash@\"npm test\" || tool.Write@\"./$notes.md\") -> model -> tool.Read@\"/elsewhere/notes.txt\" -> model",
     "input": [
       {
         "parentUuid": null,
@@ -2706,7 +2706,7 @@
   {
     "standard": "Inspect AI",
     "reader": "messages",
-    "expected": "human -> model -> tool.bash! -> model",
+    "expected": "human -> model -> tool.bash@ls! -> model",
     "input": {
       "version": 2,
       "status": "success",

@@ -1,6 +1,7 @@
-claude-code.jsonl is derived from Trace Commons,
+sessions.jsonl is derived from Trace Commons,
 https://huggingface.co/datasets/trace-commons/agent-traces, licensed under
 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
 
 It keeps the structure of each session (who acted, which tool, which file
-inside the project, when, and whether it failed) and none of its text.
+inside the project or which command without its arguments, when, and whether it
+failed) and none of its text.

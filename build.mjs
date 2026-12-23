@@ -1,7 +1,7 @@
 import { copyFile, cp, rm } from "node:fs/promises";
 import { build } from "esbuild";
 
-const PYTHON = "python/src/tracegram/program";
+const PYTHON = "python/src/agentwatch/program";
 const common = { bundle: true, format: "esm", target: "es2022", legalComments: "none" };
 
 await Promise.all([rm("dist", { recursive: true, force: true }), rm(PYTHON, { recursive: true, force: true })]);

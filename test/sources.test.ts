@@ -32,7 +32,7 @@ describe("files", () => {
   });
 
   it("reads an empty file as no records", async () => {
-    const empty = join(mkdtempSync(join(tmpdir(), "tracegram-files-")), "empty.jsonl");
+    const empty = join(mkdtempSync(join(tmpdir(), "agentwatch-files-")), "empty.jsonl");
     writeFileSync(empty, "");
     expect(await records(empty)).toEqual([]);
   });
@@ -59,7 +59,7 @@ describe("files", () => {
   });
 
   it("reads a Claude Code session with the sub-agent sessions beside it", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "tracegram-files-"));
+    const folder = mkdtempSync(join(tmpdir(), "agentwatch-files-"));
     const task = { type: "tool_use", id: "t1", name: "Task", input: { subagent_type: "Explore" } };
     lines(join(folder, "s.jsonl"), [
       claude("user", "Look around."),
@@ -79,7 +79,7 @@ describe("files", () => {
   });
 
   it("lists the traces of a folder, and keeps the ids of its files apart", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "tracegram-files-"));
+    const folder = mkdtempSync(join(tmpdir(), "agentwatch-files-"));
     mkdirSync(join(folder, "nested"));
     writeFileSync(join(folder, "a.jsonl"), '{"id":"1","process":"model -> tool"}');
     writeFileSync(join(folder, "nested", "b.json"), '{"id":"1","process":"model"}');

@@ -4,4 +4,4 @@ __pycache__/
 coverage/
 dist/
 node_modules/
-python/src/tracegram/program/
+python/src/agentwatch/program/

@@ -1,5 +1,6 @@
 import { append } from "../collections";
 import { EMPTY, type Actor } from "../grammar/ast";
+import { commandOf, isShell } from "./commands";
 import { MESSAGES, lookup } from "./conventions";
 import { READ_DEPTH, first, literal, instant, isObject, list, mapping, objects, records, text, truthy, type Record_ } from "./records";
 import { run, type TracedRun, type Interval } from "./runs";
@@ -300,7 +301,7 @@ function exited(output: unknown): boolean {
   return typeof code === "number" && Number.isInteger(code) && code !== 0;
 }
 
-export function resourceOf(input: unknown, base: string | null = null): string | null {
+export function resourceOf(name: string | null, input: unknown, base: string | null = null): string | null {
   let fields: unknown = input;
   if (typeof input === "string") {
     try {
@@ -310,13 +311,13 @@ export function resourceOf(input: unknown, base: string | null = null): string |
     }
   }
   const found = RESOURCES.map((key) => mapping(fields)[key]).find((value): value is string => typeof value === "string" && value.length > 0);
-  if (!found) return null;
+  if (!found) return isShell(name) ? commandOf(fields) : null;
   if (base === null || !["/", "\\"].some((separator) => found.startsWith(base + separator))) return literal(found);
   return literal(found.slice(base.length + 1).replace(/\\/g, "/"));
 }
 
 function placed(found: Call, input: unknown, base: string | null = null): Call {
-  found.resource = resourceOf(input, base);
+  found.resource = resourceOf(text(found.name), input, base);
   return found;
 }
 

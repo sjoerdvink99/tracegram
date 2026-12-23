@@ -201,7 +201,9 @@ class Parser {
     const resource = this.accept("@") ? this.key() : null;
     const sig = this.peek().kind === "(" ? this.sig() : null;
     const body = this.peek().kind === "{" && !this.bounded() ? this.nested("{", "}") : null;
-    return step(actor as Actor, { name, resource, sig, body, failed: this.accept("!"), negated });
+    const passed = this.accept("~");
+    const failed = passed ? !this.expect("!") : this.accept("!");
+    return step(actor as Actor, { name, resource, sig, body, failed, passed, negated });
   }
 
   private key(): string {

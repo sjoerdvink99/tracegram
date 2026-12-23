@@ -5,9 +5,18 @@ import { find, type Hit } from "../grammar/match";
 import { parsePolicy } from "../grammar/parse";
 import { label } from "../grammar/print";
 
-export type Pattern = { name: string; policy: string; together: boolean };
+export type Pattern = { name: string; policy: string; together: boolean; advice?: string };
 
-export const PATTERNS: Pattern[] = found;
+export const PATTERNS: Pattern[] = found.problems;
+
+const RECOVERY = parsePolicy(found.recovery);
+
+export function failures(run: Node): { step: Step; isRecovered: boolean }[] {
+  const all = steps(run).map(([step]) => step);
+  if (!all.some((step) => step.failed && step.actor === "tool")) return [];
+  const left = new Set(check(run, RECOVERY).flatMap((violation) => violation.steps));
+  return all.flatMap((step, position) => (step.failed && step.actor === "tool" ? [{ step, isRecovered: !left.has(position) }] : []));
+}
 
 export function matches(run: Node, text: string, options: CheckOptions = {}): Hit[] {
   const policy = parsePolicy(text);

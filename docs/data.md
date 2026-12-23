@@ -17,7 +17,7 @@
 | ATIF (Harbor) | trajectories with `steps`, and their sub-agent trajectories |
 | SWE-agent, mini-SWE-agent | `.traj` trajectories |
 | OpenHands | event streams, and evaluation output with a `history` |
-| tracegram runs | expressions, or `{ id, process, time }` |
+| agentwatch runs | expressions, or `{ id, process, time }` |
 
 Frameworks that emit OpenTelemetry GenAI or OpenInference (Google ADK, Strands, CrewAI, AutoGen, Semantic Kernel, Pydantic AI with Logfire, smolagents and others) read as OpenTelemetry.
 
@@ -25,6 +25,7 @@ Frameworks that emit OpenTelemetry GenAI or OpenInference (Google ADK, Strands, 
 - A step fails (`!`) on an `ERROR` status, `error.type`, an `exception` event, a tool result marked as an error, or a non-zero exit code.
 - Sub-agents (a Claude Code `Task`, an OpenHands `delegate`, an ATIF sub-agent trajectory, an Inspect agent span) become `agent.name{…}`.
 - A tool call that names a file, by `file_path`, `notebook_path`, `path` or `filename` in its arguments, touches that file: `tool.Edit@"src/app.ts"`. In a Claude Code session the path is made relative to the session's directory.
+- A shell call is named by what it runs, the program and its subcommand: `tool.Bash@"npm test"`. Arguments are never kept. `cd` and other preparation is skipped when a command follows.
 - Timestamps give each step its interval; without them, steps keep their order.
 - Records that are not agent steps are skipped, never fatal: broken lines, unknown fields, values of the wrong type. Names and resources are kept as they are, and quoted when they are not identifiers: `web-search/v2` becomes `tool."web-search/v2"`.
 
@@ -33,14 +34,14 @@ Frameworks that emit OpenTelemetry GenAI or OpenInference (Google ADK, Strands, 
 For records in no format above, one per step, `--trace` maps their fields to the grammar. It takes JSON or a file that holds it:
 
 ```bash
-tracegram stats events.jsonl --trace '{"run": "session", "actor": "type", "name": "tool", "failed": "error"}'
+agentwatch stats events.jsonl --trace '{"run": "session", "actor": "type", "name": "tool", "failed": "error"}'
 ```
 
 | Channel | | Without it |
 |---|---|---|
 | `actor` | the step's actor | required |
 | `name` | the step's name, as in `tool.search` | the name `actor` gives, if any |
-| `resource` | the file or other resource the step touched, as in `tool.edit@"src/app.ts"` | no resource |
+| `resource` | the file, command or other resource the step touched, as in `tool.edit@"src/app.ts"` | no resource |
 | `run` | the run the step belongs to | all records are one run |
 | `step`, `parent` | the step's id and its parent's: a step's children become its context `{…}` | steps do not nest |
 | `start`, `end` | when the step started and ended | record order, and `end` is `start` |

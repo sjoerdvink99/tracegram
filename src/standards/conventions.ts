@@ -12,10 +12,12 @@ const CONVENTIONS = conventions as unknown as {
   failure: { status: (string | number)[]; attributes: string[]; events: string[] };
   spans: Record<string, Record<string, string | null>>;
   messages: { roles: Record<string, string>; hosted: string[]; calls: string[]; injected: string[]; subagents: string[]; resources: string[] };
+  commands: { shells: string[]; fields: string[]; setup: string[]; wrappers: string[]; programs: string[] };
   trajectories: { openhands: Record<string, string> };
 };
 
 export const MESSAGES = CONVENTIONS.messages;
+export const COMMANDS = CONVENTIONS.commands;
 export const OPENHANDS = CONVENTIONS.trajectories.openhands;
 export const OPERATIONS = new Set(CONVENTIONS.rules.flatMap((rule) => Object.keys(rule.values)));
 const VOCABULARY = new Map(

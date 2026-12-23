@@ -9,8 +9,9 @@ import { live } from "../src/cli/live";
 import { parsed, type Options } from "../src/cli/options";
 import { stats } from "../src/cli/stats";
 import { span } from "../src/text/line";
+import { PATTERNS } from "../src/text/patterns";
 
-const folder = mkdtempSync(join(tmpdir(), "tracegram-commands-"));
+const folder = mkdtempSync(join(tmpdir(), "agentwatch-commands-"));
 const home = join(folder, "home");
 const at = (name: string) => join(folder, name);
 const optionsOf = (...args: string[]): Options => {
@@ -33,13 +34,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-writeFileSync(at("runs.jsonl"), '{"id":"a","process":"model -> tool.x! -> model -> tool.x!"}\n{"id":"b","process":"human -> model"}\n');
+writeFileSync(at("runs.jsonl"), '{"id":"a","process":"model -> tool.x@a! -> model -> tool.x@a!"}\n{"id":"b","process":"human -> model"}\n');
 writeFileSync(at("events.jsonl"), '{"run":"r","who":"tool","what":"grep"}\n');
 
 describe("commands", () => {
   it("prints the last run of a file once when there is no terminal", async () => {
     expect(await live(optionsOf(at("runs.jsonl")))).toBe(0);
-    expect(printed.slice(1)).toEqual(["2 steps", "", "human", "-> model"]);
+    expect(printed.slice(1)).toEqual(["2 steps", "┃▁", "", "human", "-> model"]);
     printed = [];
     await live(optionsOf(at("events.jsonl"), "--trace", '{"run":"run","actor":"who","name":"what"}'));
     expect(printed.at(-1)).toBe("tool.grep");
@@ -62,7 +63,7 @@ describe("commands", () => {
     mkdirSync(project, { recursive: true });
     for (const name of ["one", "two"]) writeFileSync(join(project, `${name}.jsonl`), '{"id":"same","process":"model -> tool.Read"}\n');
     expect(await stats(optionsOf())).toBe(0);
-    expect(printed[0]).toBe("2 runs · 4 steps · 0.0% failed");
+    expect(printed[0]).toBe("2 runs · 4 steps");
     await live(optionsOf());
     expect(printed.at(-1)).toBe("model -> tool.Read");
   });
@@ -75,12 +76,12 @@ describe("commands", () => {
     expect(warned).not.toHaveBeenCalled();
     expect(await check(optionsOf(at("edits.jsonl"), "--since", "7d", "--no-resources", "--policy", 'no tool@"a.ts"'))).toBe(0);
     expect(printed[1]).toBe('✓ no tool@"a.ts"');
-    expect(warned).toHaveBeenCalledWith("tracegram: kept 1 run without times");
+    expect(warned).toHaveBeenCalledWith("agentwatch: kept 1 run without times");
   });
 
   it("finds a pattern in every run, as text or as JSON, and shows how to write one", async () => {
     expect(await find(optionsOf("tool!", at("runs.jsonl")))).toBe(0);
-    expect(printed).toEqual(["a  tool.x!", "a  tool.x!", "2 matches in 1 of 2 runs"]);
+    expect(printed).toEqual(["a  tool.x@a!", "a  tool.x@a!", "2 matches in 1 of 2 runs"]);
     writeFileSync(at("dated.jsonl"), '{"id":"5e2d6f60-1111-4111-8111-111111111111","process":"tool.z","time":[[1.7e9,1.7e9]]}\n');
     await find(optionsOf("tool", at("dated.jsonl")));
     expect(printed[3]).toMatch(/^5e2d6f60 {2}2023-11-1\d \d\d:\d\d {2}tool\.z$/);
@@ -102,10 +103,11 @@ describe("commands", () => {
 
   it("checks the built-in patterns or a policy, as text or as JSON", async () => {
     expect(await check(optionsOf(at("runs.jsonl")))).toBe(1);
-    expect(printed.slice(1, 4)).toEqual([
-      "✗ retries a tool that just failed · 1 of 2 runs (50.0%)",
-      "  no tool.$x! -> model -> tool.$x!",
-      "    a  tool.x! -> model -> tool.x!",
+    expect(printed.slice(1, 5)).toEqual([
+      "✗ repeats what just failed · 1 of 2 runs (50.0%)",
+      `  ${PATTERNS[1].advice}`,
+      "  no tool.$x@$f! -> model -> tool.$x@$f!",
+      "    a  tool.x@a! -> model -> tool.x@a!",
     ]);
     expect(await check(optionsOf(at("runs.jsonl"), "--policy", "human -> ...", "--json"))).toBe(1);
     expect(JSON.parse(printed.at(-1) ?? "")).toMatchObject([{ run: "a", clause: "human -> ..." }]);

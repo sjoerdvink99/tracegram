@@ -5,7 +5,7 @@ import { printClause } from "./print";
 import { related } from "./order";
 import { trace } from "./trace";
 
-export type Violation = { clause: string; steps: number[] };
+type Violation = { clause: string; steps: number[] };
 
 export type CheckOptions = { partial?: boolean };
 

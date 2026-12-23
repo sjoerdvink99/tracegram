@@ -7,7 +7,7 @@ type Handler = ($: Engine, event: unknown, next: (event: unknown) => Promise<unk
 
 const message = (type: "user" | "assistant", content: unknown, extra: object = {}) =>
   JSON.stringify({ type, sessionId: "s", timestamp: "2026-12-01T10:00:00Z", message: { role: type, content }, ...extra }) + "\n";
-const called = (id: string, name: string) => message("assistant", [{ type: "tool_use", id, name, input: {} }]);
+const called = (id: string, name: string, input = {}) => message("assistant", [{ type: "tool_use", id, name, input }]);
 const returned = (id: string, failed = false) => message("user", [{ type: "tool_result", tool_use_id: id, is_error: failed, content: "é" }]);
 
 const disk = new Map<string, Buffer>();
@@ -133,29 +133,30 @@ describe("the pane", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens on /tracegram and draws the session as it grows", async () => {
+  it("opens on /agentwatch and draws the session as it grows", async () => {
     save("/p/s.jsonl", message("user", "go"));
     expect(await raise("session.start", { cwd: "/" })).toEqual({ cwd: "/" });
-    expect(command).toHaveBeenCalledWith(expect.objectContaining({ name: "tracegram" }));
+    expect(command).toHaveBeenCalledWith(expect.objectContaining({ name: "agentwatch" }));
     await raise("command.run", { args: "" });
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "tracegram" }));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "agentwatch" }));
     expect(words(await render())).toContain("Waiting for an agent.");
-    expect(words(await settled())).toContain("app · s · ● live");
+    expect(words(await settled())).toContain("app · s · ● thinking");
     save("/p/s.jsonl", message("user", "go") + called("t1", "Read"));
     expect(words(await settled())).toContain("-> model -> tool.Read");
     expect(ticks).toHaveLength(1);
   });
 
   it("finds a pattern from the command, the field and a button", async () => {
-    save("/p/s.jsonl", [message("user", "go"), called("t1", "Bash"), returned("t1", true), called("t2", "Bash"), returned("t2", true)].join(""));
+    const tests = { command: "npm test" };
+    save("/p/s.jsonl", [message("user", "go"), called("t1", "Bash", tests), returned("t1", true), called("t2", "Bash", tests), returned("t2", true)].join(""));
     await raise("command.run", { args: " tool! " });
     await render();
     const searched = await settled();
     expect(words(searched)).toContain("tool!  2 found");
     const [button] = of(searched, "Button");
-    expect(words(button)).toBe("retries a tool that just failed ×1");
+    expect(words(button)).toBe("repeats what just failed ×1");
     (button.props.onPress as () => void)();
-    expect(words(of(await render(), "Button")[0])).toBe("retries a tool that just failed ×1 (shown)");
+    expect(words(of(await render(), "Button")[0])).toBe("repeats what just failed ×1 (shown)");
     const [field] = of(await render(), "Input");
     (field.props.onSubmit as (text: string) => void)("human");
     expect(words(await render())).toContain("human  1 found");
@@ -167,10 +168,10 @@ describe("the pane", () => {
     expect(await raise("ui.scroll", { by: -1 })).toEqual({});
     save("/p/s.jsonl", Array.from({ length: 30 }, (_, index) => called(`t${index}`, `T${index}`) + returned(`t${index}`)).join(""));
     await render();
-    expect(words(await settled())).toContain("tool.T29");
+    expect(words(await settled())).toContain("-> tool.T29");
     await raise("ui.scroll", { by: -50 });
-    expect(words(await render())).not.toContain("tool.T29");
-    expect(await raise("ui.close", { id: "tracegram" })).toEqual({ id: "tracegram" });
+    expect(words(await render())).not.toContain("-> tool.T29");
+    expect(await raise("ui.close", { id: "agentwatch" })).toEqual({ id: "agentwatch" });
     expect(cancel).toHaveBeenCalledOnce();
   });
 

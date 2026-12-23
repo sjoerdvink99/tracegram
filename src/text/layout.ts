@@ -80,7 +80,7 @@ export function layout(run: Node, columns = Infinity, isFolding = true): Line[] 
 
 const alone = (node: Node): Node[] => [node];
 
-const shortened = (node: Step): Step => ({ ...node, resource: node.resource && `…/${node.resource.split("/").at(-1)}` });
+export const shortened = (node: Step): Step => ({ ...node, resource: node.resource && node.resource.replace(/^.*\/(?=[^/])/, "…/") });
 
 const shifted = (at: number[], by: number): number[] => at.map((position) => position + by);
 

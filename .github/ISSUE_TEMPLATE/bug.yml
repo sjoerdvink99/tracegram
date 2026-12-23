@@ -19,4 +19,4 @@ body:
     id: version
     attributes:
       label: Version
-      placeholder: tracegram --version, your system and terminal
+      placeholder: agentwatch --version, your system and terminal

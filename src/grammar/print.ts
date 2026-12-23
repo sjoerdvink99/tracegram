@@ -14,7 +14,9 @@ export const key = (value: string) => (IDENTIFIER.test(value) ? value : JSON.str
 const head = (node: Step) =>
   `${node.negated ? "~" : ""}${node.actor}${node.name ? `.${key(node.name)}` : ""}${node.resource ? `@${key(node.resource)}` : ""}${node.sig ? signature(node.sig) : ""}`;
 
-export const label = (node: Step) => head(node) + (node.failed ? "!" : "");
+const outcome = ({ failed, passed }: Step) => (failed ? "!" : passed ? "~!" : "");
+
+export const label = (node: Step) => head(node) + outcome(node);
 
 function bound({ lo, hi, parallel }: Repeat): string {
   if (parallel) {
@@ -32,7 +34,7 @@ const OPERATORS = { seq: " -> ", par: " || ", alt: " | " } as const;
 export function print(node: Node): string {
   switch (node.t) {
     case "step":
-      return node.body ? `${head(node)}{ ${print(node.body)} }${node.failed ? "!" : ""}` : label(node);
+      return node.body ? `${head(node)}{ ${print(node.body)} }${outcome(node)}` : label(node);
     case "repeat":
       return (node.node.t === "gap" ? "(...)" : wrapped(node.node)) + bound(node);
     case "gap":

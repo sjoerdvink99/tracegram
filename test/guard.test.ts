@@ -8,7 +8,7 @@ import { clausesIn, findingLines } from "../src/text/findings";
 import { plain } from "../src/text/line";
 import type { TracedRun } from "../src/standards/runs";
 
-const folder = mkdtempSync(join(tmpdir(), "tracegram-guard-"));
+const folder = mkdtempSync(join(tmpdir(), "agentwatch-guard-"));
 
 const line = (type: string, uuid: string, content: unknown) => ({
   type,
@@ -66,7 +66,7 @@ describe("guard", () => {
   const path = transcript("fetched.jsonl", fetched);
 
   it("asks or denies when a call would break the policy, and lets it through otherwise", async () => {
-    const reason = "tracegram: this call breaks no tool.Write after tool.WebFetch";
+    const reason = "agentwatch: this call breaks no tool.Write after tool.WebFetch";
     expect(JSON.parse((await decide(event(path, "Write", { file_path: "/repo/a.md" }), "no tool.Write after tool.WebFetch", "ask")) ?? "")).toEqual({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: reason },
     });
@@ -108,7 +108,7 @@ describe("guard", () => {
       timestamp: at(minutes),
       ...extra,
     });
-    const place = mkdtempSync(join(tmpdir(), "tracegram-crowd-"));
+    const place = mkdtempSync(join(tmpdir(), "agentwatch-crowd-"));
     const save = (name: string, lines: object[]) => {
       mkdirSync(join(place, name, ".."), { recursive: true });
       writeFileSync(join(place, name), lines.map((each) => JSON.stringify(each)).join("\n"));
@@ -139,7 +139,7 @@ describe("guard", () => {
     expect(await decide("not json", "no tool", "ask")).toBeNull();
     expect(await decide(event(path, "Write", {}), "every tool", "ask")).toBeNull();
     expect(await decide(event(join(folder, "missing.jsonl"), "Write", {}), "no tool.Write", "ask")).toBeNull();
-    expect(error.mock.calls.map(([message]) => String(message).split(":")[0])).toEqual(["tracegram guard", "tracegram guard", "tracegram guard"]);
+    expect(error.mock.calls.map(([message]) => String(message).split(":")[0])).toEqual(["agentwatch guard", "agentwatch guard", "agentwatch guard"]);
     expect(String(error.mock.calls[2][0])).toContain("cannot read the transcript");
     error.mockRestore();
   });

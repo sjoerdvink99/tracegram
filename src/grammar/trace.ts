@@ -12,11 +12,12 @@ function ordered(node: Node): Node {
   return { ...node, items: keyed.map(([, item]) => item) };
 }
 
-export function size(node: Node): number {
+function size(node: Node): number {
   switch (node.t) {
     case "step":
       if (node.actor === ANY) throw new TraceError("a trace cannot contain the wildcard '_'");
       if (node.negated) throw new TraceError(`a trace cannot contain a negated step: ${print(node)}`);
+      if (node.passed) throw new TraceError(`a trace marks failures only, so it cannot contain '~!': ${print(node)}`);
       if (isVariable(node.name) || isVariable(node.resource)) throw new TraceError(`a trace cannot contain a variable: ${print(node)}`);
       return 1 + (node.body ? size(node.body) : 0);
     case "seq":

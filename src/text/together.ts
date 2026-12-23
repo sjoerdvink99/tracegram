@@ -1,6 +1,7 @@
 import { append, remember } from "../collections";
 import { steps, type Step } from "../grammar/ast";
 import { trace } from "../grammar/trace";
+import { isShell } from "../standards/commands";
 import { run, type TracedRun } from "../standards/runs";
 import { timedParallel, timedSequence, timedStep } from "../standards/timed";
 import { short } from "./line";
@@ -40,7 +41,7 @@ function shifts({ id, process, time }: TracedRun): Shift[] {
       const shift = working[depth] ?? { agent: agents[depth], from: at[0], to: at[1], touches: [] };
       if (shift !== working[depth]) found.push(shift);
       shift.to = Math.max(shift.to, at[1]);
-      if (step.resource) shift.touches.push({ step, at });
+      if (step.resource && !isShell(step.name)) shift.touches.push({ step, at });
       working[depth] = shift;
     }
   });

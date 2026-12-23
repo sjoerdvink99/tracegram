@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { follower } from "../src/cli/follow";
 import { frame, press, type Pressed, type Terminal } from "../src/cli/keys";
 import { watch } from "../src/cli/live";
 import { everySession, projectOf, sessions, sessionsOf, touched } from "../src/cli/sessions";
-import { runs } from "../src/cli/sources";
 import { parsePolicy } from "../src/grammar/parse";
 import { EXAMPLES } from "../src/text/help";
 import { plain } from "../src/text/line";
@@ -17,7 +17,12 @@ const process30 = Array.from({ length: 30 }, (_, index) => `model -> tool.t${ind
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[?\\d;]*[A-Za-z]`, "g");
 const shown = { project: "app", name: "session", modified: 0, position: 1, total: 1 };
 const size = { columns: 64, rows: 14 };
-const start: Terminal = { view: { ...START, shown, subject: { run: { id: "r", process: process30, time: [] }, others: [] } }, draft: null, isHelping: false };
+const start: Terminal = {
+  view: { ...START, shown, subject: { run: { id: "r", process: process30, time: [] }, others: [] } },
+  draft: null,
+  isHelping: false,
+  list: null,
+};
 
 const after = (terminal: Terminal, ...keys: ({ name?: string; sequence?: string; ctrl?: boolean } | string)[]) =>
   keys.reduce<Pressed>(
@@ -31,7 +36,7 @@ const text = (terminal: Terminal) => frame(terminal, size, 0).lines.map(plain);
 describe("keys", () => {
   it("fills the terminal exactly and names its keys", () => {
     for (const rows of [3, 12, 60]) expect(frame(start, { columns: 64, rows }, 0).lines).toHaveLength(rows);
-    expect(text(start).at(-1)).toBe("↑↓ scroll · ←→ session · / search · ? help · q quit");
+    expect(text(start).at(-1)).toBe("↑↓ scroll · ←→ session · / search · a agents · ? help · q quit");
     expect(text(start).every((line) => line.length <= 64)).toBe(true);
   });
 
@@ -91,12 +96,11 @@ describe("watch", () => {
     stream.on("data", (data: Buffer) => written.push(data.toString()));
     return stream as unknown as WriteStream;
   };
-  const read = async (path: string) => (await runs(path)).at(-1) ?? null;
   const screen = () => (written.at(-1) ?? "").replaceAll(ANSI, "");
-  const open = (reader = read) => watch(() => sessions(folder), reader, input as unknown as ReadStream, output());
+  const open = (follow = follower({ sources: [] })) => watch(() => sessions(folder), follow, input as unknown as ReadStream, output());
 
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), "tracegram-live-"));
+    folder = mkdtempSync(join(tmpdir(), "agentwatch-live-"));
     [written, raw] = [[], []];
     input = Object.assign(new PassThrough(), {
       setRawMode(this: PassThrough, mode: boolean) {
@@ -163,7 +167,7 @@ describe("watch", () => {
 });
 
 describe("sessions", () => {
-  const home = mkdtempSync(join(tmpdir(), "tracegram-home-"));
+  const home = mkdtempSync(join(tmpdir(), "agentwatch-home-"));
 
   beforeEach(() => {
     vi.stubEnv("CLAUDE_CONFIG_DIR", join(home, "claude"));

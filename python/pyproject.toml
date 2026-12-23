@@ -1,7 +1,7 @@
 [project]
-name = "tracegram"
+name = "agentwatch"
 dynamic = ["version"]
-description = "See what your agent does, live in your terminal, in a grammar of agent processes."
+description = "See what your agents do, live in your terminal: what fails, what repeats and where they collide."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -11,18 +11,18 @@ classifiers = ["Development Status :: 3 - Alpha", "Environment :: Console", "Int
 dependencies = ["nodejs-wheel-binaries>=22"]
 
 [project.scripts]
-tracegram = "tracegram:main"
+agentwatch = "agentwatch:main"
 
 [project.urls]
-Repository = "https://github.com/sjoerdvink99/tracegram"
+Repository = "https://github.com/sjoerdvink99/agentwatch"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/tracegram/program/package.json"
+path = "src/agentwatch/program/package.json"
 pattern = '"version": "(?P<version>[^"]+)"'
 
 [tool.hatch.build]
-artifacts = ["src/tracegram/program"]
+artifacts = ["src/agentwatch/program"]

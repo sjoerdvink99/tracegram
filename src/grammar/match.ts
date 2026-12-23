@@ -1,5 +1,5 @@
 import { remember } from "../collections";
-import { ANY, isVariable, placed, sequence, stepCount, steps, type List, type Node, type Rep, type Repeat, type Sig, type Step } from "./ast";
+import { ANY, children, isVariable, placed, sequence, stepCount, steps, type List, type Node, type Rep, type Repeat, type Sig, type Step } from "./ast";
 import { fold } from "./fold";
 import { parse } from "./parse";
 import { print } from "./print";
@@ -132,12 +132,15 @@ const bound = (spec: Node, run: Node) => bindings(variables([spec]), [spec], run
 
 const assigned = (spec: Node, run: Node) => assignments(variables([spec]), [spec], run).map((binding) => bind(spec, binding));
 
+const joins = (node: Node): boolean => node.t === "seq" || ((node.t === "repeat" || node.t === "alt") && children(node).some(joins));
+
 export function find(run: Parsable, query: Parsable): Hit[] {
   const ground = trace(run);
+  const isQuery = joins(asNode(query));
   const lists = [...new Matcher().sequences(ground, 0)];
   const reach = lists.map(({ items }) => items.map((_, start) => start));
   for (const pattern of bound(asNode(query), ground)) {
-    const matcher = new Matcher();
+    const matcher = new Matcher(isQuery);
     lists.forEach(({ items }, k) =>
       items.forEach((_, start) => matcher.ends(pattern, items, start).forEach((end) => (reach[k][start] = Math.max(reach[k][start], end)))),
     );
@@ -184,6 +187,8 @@ export function deviation(run: Node, spec: Node, partial: boolean): number[] | n
 }
 
 class Matcher {
+  constructor(private readonly isQuery = false) {}
+
   private ids = new Map<object, number>();
   private lists = new WeakMap<Node, Node[]>();
   private memo = new Map<string, Set<number>>();
@@ -230,7 +235,7 @@ class Matcher {
     const here = start < items.length ? items[start] : null;
     switch (spec.t) {
       case "step":
-        return new Set(here?.t === "step" && this.step(spec, here) ? [start + 1] : []);
+        return new Set(here && this.touches(spec, here) ? [start + 1] : []);
       case "gap":
         return new Set(Array.from({ length: items.length - start + 1 }, (_, k) => start + k));
       case "seq": {
@@ -434,12 +439,19 @@ class Matcher {
     return branches.every((_, branch) => owner[branch] !== null || seat(branch, highs, new Set()));
   }
 
+  private touches(spec: Step, node: Node): boolean {
+    if (node.t === "step") return this.step(spec, node);
+    if (!this.isQuery || node.t !== "par") return false;
+    const own = node.items.flatMap((branch) => this.items(branch)).filter((item): item is Step => item.t === "step");
+    return spec.negated ? own.every((item) => this.step(spec, item)) : own.some((item) => this.step(spec, item));
+  }
+
   step(spec: Step, node: Step): boolean {
     const matched =
       (spec.actor === ANY || spec.actor === node.actor) &&
       (spec.name === null || spec.name === node.name) &&
       (spec.resource === null || spec.resource === node.resource) &&
-      (node.failed || !spec.failed) &&
+      (node.failed ? !spec.passed : !spec.failed) &&
       (spec.sig === null || covers(spec.sig, node.sig)) &&
       (spec.body === null || (node.body !== null && this.full(spec.body, node.body)));
     return matched !== spec.negated;

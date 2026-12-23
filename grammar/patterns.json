@@ -1,9 +1,23 @@
-[
-  {
-    "name": "two agents change one file at once",
-    "policy": "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
-    "together": true
-  },
-  { "name": "retries a tool that just failed", "policy": "no tool.$x! -> model -> tool.$x!", "together": false },
-  { "name": "fails three times in a row", "policy": "no (tool! -> model){3,}", "together": false }
-]
+{
+  "recovery": "every tool.$x@$f! before tool.$x@$f~! & every tool.$x! before tool.$x~!",
+  "problems": [
+    {
+      "name": "two agents change one file at once",
+      "policy": "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
+      "together": true,
+      "advice": "Give each agent its own files or its own git worktree, or let agentwatch guard ask before the second edit."
+    },
+    {
+      "name": "repeats what just failed",
+      "policy": "no tool.$x@$f! -> model -> tool.$x@$f!",
+      "together": false,
+      "advice": "Write down in CLAUDE.md or AGENTS.md how to run this here, so the agent does not have to guess."
+    },
+    {
+      "name": "fails three times in a row",
+      "policy": "no (tool! -> model){3,}",
+      "together": false,
+      "advice": "Open the run at the first failure. The agent is often missing one fact about your project."
+    }
+  ]
+}

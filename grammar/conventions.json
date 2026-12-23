@@ -125,8 +125,8 @@
       }
     },
     {
-      "standard": "tracegram",
-      "key": "tracegram.actor",
+      "standard": "agentwatch",
+      "key": "agentwatch.actor",
       "values": {
         "model": "model",
         "tool": "tool",
@@ -137,11 +137,11 @@
     }
   ],
   "names": {
-    "tool": ["gen_ai.tool.name", "tool.name", "ai.toolCall.name", "traceloop.entity.name", "tracegram.name"],
-    "agent": ["gen_ai.agent.name", "agent.name", "traceloop.entity.name", "tracegram.name"],
-    "code": ["gen_ai.workflow.name", "traceloop.entity.name", "tracegram.name"],
-    "model": ["tracegram.name"],
-    "human": ["tracegram.name"]
+    "tool": ["gen_ai.tool.name", "tool.name", "ai.toolCall.name", "traceloop.entity.name", "agentwatch.name"],
+    "agent": ["gen_ai.agent.name", "agent.name", "traceloop.entity.name", "agentwatch.name"],
+    "code": ["gen_ai.workflow.name", "traceloop.entity.name", "agentwatch.name"],
+    "model": ["agentwatch.name"],
+    "human": ["agentwatch.name"]
   },
   "failure": {
     "status": [2, "2", "ERROR", "STATUS_CODE_ERROR"],
@@ -223,5 +223,67 @@
       "message": "model",
       "finish": "model"
     }
+  },
+  "commands": {
+    "shells": [
+      "bash",
+      "sh",
+      "zsh",
+      "shell",
+      "powershell",
+      "terminal",
+      "local_shell",
+      "exec_command",
+      "shell_command",
+      "execute_bash",
+      "run_shell_command",
+      "run_terminal_cmd"
+    ],
+    "fields": ["command", "cmd"],
+    "setup": [
+      "cd",
+      "echo",
+      "export",
+      "for",
+      "if",
+      "mkdir",
+      "popd",
+      "printf",
+      "pushd",
+      "set",
+      "set-location",
+      "sleep",
+      "source",
+      "true",
+      "unset",
+      "until",
+      "while",
+      "write-host",
+      "write-output"
+    ],
+    "wrappers": ["command", "do", "env", "exec", "nohup", "sudo", "then", "time", "timeout", "xargs"],
+    "programs": [
+      "brew",
+      "bun",
+      "bunx",
+      "cargo",
+      "docker",
+      "gh",
+      "git",
+      "go",
+      "just",
+      "kubectl",
+      "make",
+      "npm",
+      "npx",
+      "pip",
+      "pnpm",
+      "poetry",
+      "python",
+      "python3",
+      "uv",
+      "uvx",
+      "yarn"
+    ]
   }
 }

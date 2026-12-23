@@ -10,6 +10,13 @@ function clipped(line, columns) {
     return [{ ...each, text: text2 }];
   });
 }
+var EIGHTHS = " \u258F\u258E\u258D\u258C\u258B\u258A\u2589\u2588";
+var FULL = 8;
+var eighths = (share, cells) => share > 0 ? Math.max(1, Math.round(share * cells * FULL)) : 0;
+function bar(share, columns) {
+  const filled = eighths(share, columns);
+  return `${EIGHTHS[FULL].repeat(Math.floor(filled / FULL))}${EIGHTHS[filled % FULL].trim()}`.padEnd(columns);
+}
 var UUID = /^([0-9a-f]{8})-[0-9a-f-]{27}$/;
 var short = (id) => UUID.exec(id)?.[1] ?? id;
 var timeOf = (seconds2) => new Date(seconds2 * 1e3).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -48,7 +55,7 @@ var MAX_STEPS = 1e5;
 var MAX_CLAUSES = 1e3;
 var isVariable = (key2) => key2 !== null && key2.startsWith("$");
 function step(actor, fields = {}) {
-  return { t: "step", actor, name: null, resource: null, sig: null, body: null, failed: false, negated: false, ...fields };
+  return { t: "step", actor, name: null, resource: null, sig: null, body: null, failed: false, passed: false, negated: false, ...fields };
 }
 var isEmpty = (node) => node.t === "seq" && node.items.length === 0;
 var flatten = (t, nodes) => nodes.flatMap((node) => node.t === t ? node.items : [node]);
@@ -109,7 +116,8 @@ function signature({ inputs, outputs }) {
 }
 var key = (value) => IDENTIFIER.test(value) ? value : JSON.stringify(value);
 var head = (node) => `${node.negated ? "~" : ""}${node.actor}${node.name ? `.${key(node.name)}` : ""}${node.resource ? `@${key(node.resource)}` : ""}${node.sig ? signature(node.sig) : ""}`;
-var label = (node) => head(node) + (node.failed ? "!" : "");
+var outcome = ({ failed, passed }) => failed ? "!" : passed ? "~!" : "";
+var label = (node) => head(node) + outcome(node);
 function bound({ lo, hi, parallel: parallel2 }) {
   if (parallel2) {
     if (lo === 0 && hi === null) return "[]";
@@ -124,7 +132,7 @@ var OPERATORS = { seq: " -> ", par: " || ", alt: " | " };
 function print(node) {
   switch (node.t) {
     case "step":
-      return node.body ? `${head(node)}{ ${print(node.body)} }${node.failed ? "!" : ""}` : label(node);
+      return node.body ? `${head(node)}{ ${print(node.body)} }${outcome(node)}` : label(node);
     case "repeat":
       return (node.node.t === "gap" ? "(...)" : wrapped(node.node)) + bound(node);
     case "gap":
@@ -275,8 +283,8 @@ var Parser = class {
   }
   gap() {
     this.index += 1;
-    const after = this.peek();
-    if (REPEATS.has(after.kind)) this.fail(after.at, "'...' already matches any number of steps");
+    const after2 = this.peek();
+    if (REPEATS.has(after2.kind)) this.fail(after2.at, "'...' already matches any number of steps");
     return GAP;
   }
   nested(open, close) {
@@ -303,7 +311,9 @@ var Parser = class {
     const resource = this.accept("@") ? this.key() : null;
     const sig = this.peek().kind === "(" ? this.sig() : null;
     const body = this.peek().kind === "{" && !this.bounded() ? this.nested("{", "}") : null;
-    return step(actor, { name, resource, sig, body, failed: this.accept("!"), negated });
+    const passed = this.accept("~");
+    const failed = passed ? !this.expect("!") : this.accept("!");
+    return step(actor, { name, resource, sig, body, failed, passed, negated });
   }
   key() {
     const token = this.peek();
@@ -399,6 +409,7 @@ function size(node) {
     case "step":
       if (node.actor === ANY) throw new TraceError("a trace cannot contain the wildcard '_'");
       if (node.negated) throw new TraceError(`a trace cannot contain a negated step: ${print(node)}`);
+      if (node.passed) throw new TraceError(`a trace marks failures only, so it cannot contain '~!': ${print(node)}`);
       if (isVariable(node.name) || isVariable(node.resource)) throw new TraceError(`a trace cannot contain a variable: ${print(node)}`);
       return 1 + (node.body ? size(node.body) : 0);
     case "seq":
@@ -494,12 +505,12 @@ function layout(run2, columns = Infinity, isFolding = true) {
     if (index) put(indent, " || ");
     repeated(branch, "[]", indent);
   });
-  const repeated = ({ items, count, at }, [before, after], indent) => {
+  const repeated = ({ items, count, at }, [before, after2], indent) => {
     const isGrouped = count > 1 && (items.length > 1 || items[0].t === "par" && folded(items[0].items.map(alone), at).length === 1);
     if (isGrouped) put(indent, "(");
     chain(items, at, indent);
     if (isGrouped) put(indent, ")");
-    if (count > 1) put(indent, `${before}${count}${after}`);
+    if (count > 1) put(indent, `${before}${count}${after2}`);
   };
   const chain = (items, at, indent) => placed(items, 0).forEach(([item, offset2], index) => {
     if (index) put(indent, " -> ");
@@ -529,7 +540,7 @@ function layout(run2, columns = Infinity, isFolding = true) {
   return lines;
 }
 var alone = (node) => [node];
-var shortened = (node) => ({ ...node, resource: node.resource && `\u2026/${node.resource.split("/").at(-1)}` });
+var shortened = (node) => ({ ...node, resource: node.resource && node.resource.replace(/^.*\/(?=[^/])/, "\u2026/") });
 var shifted = (at, by) => at.map((position) => position + by);
 var opensTurn = (item) => item.t === "step" && OPENS_TURN.has(item.actor);
 function turns(items) {
@@ -557,15 +568,29 @@ function grouped(units, at, isFolding) {
 }
 
 // grammar/patterns.json
-var patterns_default = [
-  {
-    name: "two agents change one file at once",
-    policy: "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
-    together: true
-  },
-  { name: "retries a tool that just failed", policy: "no tool.$x! -> model -> tool.$x!", together: false },
-  { name: "fails three times in a row", policy: "no (tool! -> model){3,}", together: false }
-];
+var patterns_default = {
+  recovery: "every tool.$x@$f! before tool.$x@$f~! & every tool.$x! before tool.$x~!",
+  problems: [
+    {
+      name: "two agents change one file at once",
+      policy: "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
+      together: true,
+      advice: "Give each agent its own files or its own git worktree, or let agentwatch guard ask before the second edit."
+    },
+    {
+      name: "repeats what just failed",
+      policy: "no tool.$x@$f! -> model -> tool.$x@$f!",
+      together: false,
+      advice: "Write down in CLAUDE.md or AGENTS.md how to run this here, so the agent does not have to guess."
+    },
+    {
+      name: "fails three times in a row",
+      policy: "no (tool! -> model){3,}",
+      together: false,
+      advice: "Open the run at the first failure. The agent is often missing one fact about your project."
+    }
+  ]
+};
 
 // src/grammar/fold.ts
 function fold(node) {
@@ -716,12 +741,14 @@ function bindStep(node, binding) {
 }
 var bound2 = (spec, run2) => bindings(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
 var assigned = (spec, run2) => assignments(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
+var joins = (node) => node.t === "seq" || (node.t === "repeat" || node.t === "alt") && children(node).some(joins);
 function find(run2, query) {
   const ground2 = trace(run2);
+  const isQuery = joins(asNode(query));
   const lists = [...new Matcher().sequences(ground2, 0)];
   const reach = lists.map(({ items }) => items.map((_, start2) => start2));
   for (const pattern of bound2(asNode(query), ground2)) {
-    const matcher = new Matcher();
+    const matcher = new Matcher(isQuery);
     lists.forEach(
       ({ items }, k) => items.forEach((_, start2) => matcher.ends(pattern, items, start2).forEach((end) => reach[k][start2] = Math.max(reach[k][start2], end)))
     );
@@ -766,6 +793,9 @@ function deviation(run2, spec, partial) {
   return Array.from({ length: stepCount(items[longest]) }, (_, offset2) => from + offset2);
 }
 var Matcher = class {
+  constructor(isQuery = false) {
+    this.isQuery = isQuery;
+  }
   ids = /* @__PURE__ */ new Map();
   lists = /* @__PURE__ */ new WeakMap();
   memo = /* @__PURE__ */ new Map();
@@ -805,7 +835,7 @@ var Matcher = class {
     const here = start2 < items.length ? items[start2] : null;
     switch (spec.t) {
       case "step":
-        return new Set(here?.t === "step" && this.step(spec, here) ? [start2 + 1] : []);
+        return new Set(here && this.touches(spec, here) ? [start2 + 1] : []);
       case "gap":
         return new Set(Array.from({ length: items.length - start2 + 1 }, (_, k) => start2 + k));
       case "seq": {
@@ -990,8 +1020,14 @@ var Matcher = class {
     if (taken.some((count, k) => count < lows[k])) return false;
     return branches.every((_, branch) => owner[branch] !== null || seat(branch, highs, /* @__PURE__ */ new Set()));
   }
+  touches(spec, node) {
+    if (node.t === "step") return this.step(spec, node);
+    if (!this.isQuery || node.t !== "par") return false;
+    const own = node.items.flatMap((branch) => this.items(branch)).filter((item) => item.t === "step");
+    return spec.negated ? own.every((item) => this.step(spec, item)) : own.some((item) => this.step(spec, item));
+  }
   step(spec, node) {
-    const matched = (spec.actor === ANY || spec.actor === node.actor) && (spec.name === null || spec.name === node.name) && (spec.resource === null || spec.resource === node.resource) && (node.failed || !spec.failed) && (spec.sig === null || covers(spec.sig, node.sig)) && (spec.body === null || node.body !== null && this.full(spec.body, node.body));
+    const matched = (spec.actor === ANY || spec.actor === node.actor) && (spec.name === null || spec.name === node.name) && (spec.resource === null || spec.resource === node.resource) && (node.failed ? !spec.passed : !spec.failed) && (spec.sig === null || covers(spec.sig, node.sig)) && (spec.body === null || node.body !== null && this.full(spec.body, node.body));
     return matched !== spec.negated;
   }
 };
@@ -1004,10 +1040,10 @@ var subset = (wanted, given) => wanted.every((rep2) => given.some((other) => fit
 var covers = (spec, sig) => sig !== null && subset(spec.inputs, sig.inputs) && subset(spec.outputs, sig.outputs);
 
 // src/grammar/order.ts
-function related(run2, left, right, order) {
+function related(run2, left, right2, order) {
   const found = /* @__PURE__ */ new Map();
   const first2 = (node, base) => {
-    if (node.t === "step") return right(node) ? base : node.body ? first2(node.body, base + 1) : null;
+    if (node.t === "step") return right2(node) ? base : node.body ? first2(node.body, base + 1) : null;
     if (node.t !== "seq" && node.t !== "par") return null;
     for (const [item, at] of placed(node.items, base)) {
       const hit = first2(item, at);
@@ -1018,7 +1054,7 @@ function related(run2, left, right, order) {
   const earlier = (node, base, seen) => {
     if (node.t === "step") {
       if (left(node)) found.set(base, seen);
-      if (node.body) earlier(node.body, base + 1, seen ?? (right(node) ? base : null));
+      if (node.body) earlier(node.body, base + 1, seen ?? (right2(node) ? base : null));
       return;
     }
     if (node.t !== "seq" && node.t !== "par") return;
@@ -1086,8 +1122,8 @@ function ruled(run2, clause) {
   return bindings(own, [clause.left], run2).flatMap((binding) => {
     const left = tester(bindStep(clause.left, binding));
     const rights = more.map((each) => tester(bindStep(clause.right, new Map([...binding, ...each]))));
-    const right = (step2) => rights.some((test) => test(step2));
-    return [...related(run2, left, right, clause.order)].flatMap(([position, witness]) => {
+    const right2 = (step2) => rights.some((test) => test(step2));
+    return [...related(run2, left, right2, clause.order)].flatMap(([position, witness]) => {
       if (clause.every) return witness === null ? [[position]] : [];
       return witness === null ? [] : [[position, witness].sort((a, b) => a - b)];
     });
@@ -1102,7 +1138,14 @@ function unique(found) {
 }
 
 // src/text/patterns.ts
-var PATTERNS = patterns_default;
+var PATTERNS = patterns_default.problems;
+var RECOVERY = parsePolicy(patterns_default.recovery);
+function failures(run2) {
+  const all = steps(run2).map(([step2]) => step2);
+  if (!all.some((step2) => step2.failed && step2.actor === "tool")) return [];
+  const left = new Set(check(run2, RECOVERY).flatMap((violation) => violation.steps));
+  return all.flatMap((step2, position) => step2.failed && step2.actor === "tool" ? [{ step: step2, isRecovered: !left.has(position) }] : []);
+}
 function matches(run2, text2, options = {}) {
   const policy = parsePolicy(text2);
   const [only] = policy;
@@ -1126,285 +1169,33 @@ function proof(clause, witnesses) {
   return witnesses.map(label).join(clause.t === "rule" && clause.order === "with" ? " || " : " -> ... -> ");
 }
 
-// src/standards/records.ts
-var READ_DEPTH = 24;
-var NANOSECONDS = 1e9;
-var MICROSECONDS = 1e6;
-var MILLISECONDS = 1e3;
-var SECONDS = 1;
-var EARLIEST = -62135596800;
-var LATEST = 253402300799;
-var ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i;
-var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var list = (value) => Array.isArray(value) ? value : [];
-var objects = (value) => list(value).filter(isObject);
-var mapping = (value) => isObject(value) ? value : {};
-var first = (...values) => values.find((value) => value !== void 0 && value !== null) ?? null;
-function truthy(value) {
-  if (Array.isArray(value)) return value.length > 0;
-  if (isObject(value)) return Object.keys(value).length > 0;
-  return typeof value === "number" ? value !== 0 : Boolean(value);
-}
-function records(source) {
-  if (typeof source === "string") return parse2(source);
-  if (Array.isArray(source)) return source;
-  if (isObject(source)) return [source];
-  throw new TypeError(`expected records, a record, or JSON text, found ${source === null ? "null" : typeof source}`);
-}
-function parse2(content) {
-  try {
-    const loaded = JSON.parse(content);
-    return Array.isArray(loaded) ? loaded : [loaded];
-  } catch {
-    return content.split(/\r?\n/).flatMap((line) => {
-      try {
-        return line.trim() ? [JSON.parse(line)] : [];
-      } catch {
-        return [];
-      }
-    });
-  }
-}
-function literal(value) {
-  const found = text(value)?.trim();
-  if (!found) return null;
-  return found.startsWith("$") ? `./${found}` : found;
-}
-function text(value) {
-  if (typeof value === "string") return value;
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Number.isInteger(value) ? BigInt(value).toString() : String(value);
-}
-function seconds(value, perSecond = NANOSECONDS) {
-  if (value === void 0 || value === null || value === "" || typeof value === "boolean") return null;
-  let parsed = NaN;
-  if (typeof value === "number" || typeof value === "string" && /^\d+(\.\d+)?$/.test(value)) parsed = Number(value) / perSecond;
-  else if (typeof value === "string") parsed = moment(value);
-  return parsed >= EARLIEST && parsed <= LATEST ? parsed : null;
-}
-function instant(value) {
-  if (typeof value !== "number") return seconds(value, SECONDS);
-  const magnitude = Math.abs(value);
-  const scale = magnitude < 1e11 ? SECONDS : magnitude < 1e14 ? MILLISECONDS : magnitude < 1e17 ? MICROSECONDS : NANOSECONDS;
-  return seconds(value, scale);
-}
-function moment(value) {
-  const found = ISO.exec(value.trim());
-  if (!found) return NaN;
-  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6].map((index) => Number(found[index] ?? 0));
-  const date = /* @__PURE__ */ new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  date.setUTCHours(hour, minute, second, 0);
-  const valid = year >= 1 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-  if (!valid || hour > 23 || minute > 59 || second > 59) return NaN;
-  const micros = Number((found[7] ?? "").padEnd(6, "0").slice(0, 6));
-  return (date.getTime() * 1e3 + micros) / 1e6 - offset(found[8]);
-}
-function offset(zone) {
-  if (!zone || zone.toUpperCase() === "Z") return 0;
-  const digits = zone.slice(1).replace(":", "");
-  const [hours, minutes] = [Number(digits.slice(0, 2)), Number(digits.slice(2))];
-  if (hours > 23 || minutes > 59) return NaN;
-  return (zone.startsWith("-") ? -1 : 1) * (hours * 3600 + minutes * 60);
-}
-
-// src/standards/runs.ts
-function run(id, { node, time }) {
-  if (!isGround(node)) return null;
-  return { id, process: print(node), time };
-}
-
-// src/text/together.ts
-function together(runs2) {
-  const files = /* @__PURE__ */ new Map();
-  for (const shift of runs2.flatMap(shifts)) for (const file of new Set(shift.touches.map(({ step: step2 }) => step2.resource ?? ""))) append(files, file, shift);
-  const meetings = /* @__PURE__ */ new Map();
-  const numbers = /* @__PURE__ */ new Map();
-  for (const [file, visitors] of files) {
-    const shared = visitors.flatMap((shift) => visits(shift, file, visitors));
-    const agents = new Set(shared.map(({ agent }) => agent));
-    if (agents.size < 2) continue;
-    const key2 = [...agents].map((agent) => remember(numbers, agent, () => numbers.size)).sort((a, b) => a - b);
-    meetings.set(key2.join(), [...meetings.get(key2.join()) ?? [], ...shared]);
-  }
-  return [...meetings.values()].flatMap(met);
-}
-function shifts({ id, process, time }) {
-  const found = [];
-  const agents = [{ run: id, name: short(id), parent: null }];
-  const working = [null];
-  steps(trace(process)).forEach(([step2, depth], position) => {
-    if (step2.body) [agents[depth + 1], working[depth + 1]] = [{ run: id, name: step2.name, parent: agents[depth] }, null];
-    const at = time[position];
-    if (step2.actor === "human") working[depth] = null;
-    else if (at) {
-      const shift = working[depth] ?? { agent: agents[depth], from: at[0], to: at[1], touches: [] };
-      if (shift !== working[depth]) found.push(shift);
-      shift.to = Math.max(shift.to, at[1]);
-      if (step2.resource) shift.touches.push({ step: step2, at });
-      working[depth] = shift;
-    }
-  });
-  return found;
-}
-var isWithin = (agent, ancestor) => agent !== null && (agent === ancestor || isWithin(agent.parent, ancestor));
-function isUnaware({ agent, from }, at, other) {
-  if (other.agent === agent || at < other.from) return false;
-  return (isWithin(other.agent, agent) ? at : from) <= other.to;
-}
-function visits(shift, file, visitors) {
-  return shift.touches.filter(({ step: step2, at: [start2] }) => step2.resource === file && visitors.some((other) => isUnaware(shift, start2, other))).map((touch) => ({ ...touch, agent: shift.agent }));
-}
-function met(visited) {
-  const agents = /* @__PURE__ */ new Map();
-  for (const visit of [...visited].sort((a, b) => a.at[0] - b.at[0])) append(agents, visit.agent, visit);
-  const runs2 = [...new Set([...agents.keys()].map((agent) => agent.run))].sort();
-  const process = timedParallel(
-    [...agents].map(([{ name }, own]) => {
-      const span2 = [own[0].at[0], Math.max(...own.map(({ at }) => at[1]))];
-      return timedStep("agent", { name }, span2, timedSequence(own.map(({ step: step2, at }) => timedStep(step2.actor, { ...step2, sig: null }, at))));
-    })
-  );
-  const found = run(runs2.map(short).join(" + "), process);
-  return found ? [{ runs: runs2, trace: found }] : [];
-}
-
-// src/text/scene.ts
-var CLOCK = 7;
-var TOP = 4;
-var SCENES = /* @__PURE__ */ new WeakMap();
-var scene = (subject, columns, query) => remember(
-  remember(SCENES, subject, () => /* @__PURE__ */ new Map()),
-  `${columns} ${query ?? ""}`,
-  () => composed(subject, columns, query)
-);
-var NEARBY = 36e5;
-var subjectOf = (earlier, run2, others) => earlier?.run === run2 && earlier.others.length === others.length && others.every((each, index) => each === earlier.others[index]) ? earlier : { run: run2, others };
-function composed({ run: run2, others }, columns, query) {
-  const process = trace(run2.process);
-  const meetings = together([run2, ...others]).filter(({ runs: runs2 }) => runs2.includes(run2.id)).map(({ trace: met2 }) => ({ process: trace(met2.process), time: met2.time }));
-  const meetingsOf = ({ policy }) => meetings.filter((meeting) => matches(meeting.process, policy).length);
-  const shared = PATTERNS.find((pattern) => pattern.together && pattern.policy === query);
-  const { process: drawn, time } = shared ? inTurn(meetingsOf(shared)) : { process, time: run2.time };
-  const search = query ? searched(drawn, query) : null;
-  const hits = new Set(search?.steps);
-  const timed = time.some(Boolean);
-  const room = Math.max(1, timed ? columns - CLOCK : columns);
-  const lines = layout(drawn, room, !shared).map((line) => clipped(line, room).map((each) => marked(each, hits)));
-  return {
-    summary: summary(process, run2.time),
-    doing: doing(process),
-    trace: timed ? lines.map((line) => [...line, ...(shared ? started : clock)(line, time, columns)]) : lines,
-    patterns: PATTERNS.flatMap((pattern) => {
-      const count = pattern.together ? meetingsOf(pattern).length : matches(process, pattern.policy, { partial: true }).length;
-      return count ? [{ ...pattern, count }] : [];
-    }),
-    search: search && { text: search.text, count: search.count, error: search.error },
-    marked: lines.flatMap((line, index) => line.some((each) => each.marked) ? [index] : [])
-  };
-}
-function inTurn(meetings) {
-  const { node, time } = timedSequence(meetings.map(({ process, time: own }) => ({ node: process, time: own, branches: [] })));
-  return { process: node, time };
-}
-function doing(process) {
-  const last = process.t === "seq" ? process.items[process.items.length - 1] : process;
-  if (last?.t !== "step") return children(process).length ? "working" : null;
-  if (last.actor === "model") return null;
-  return last.actor === "human" ? "thinking" : label({ ...last, resource: null, sig: null });
-}
-function searched(process, text2) {
-  try {
-    const found = matches(process, text2, { partial: true });
-    return { text: text2, count: found.length, error: null, steps: found.flatMap((hit) => hit.steps) };
-  } catch (error) {
-    return { text: text2, count: 0, error: (error instanceof Error ? error.message : String(error)).split("\n")[0], steps: [] };
-  }
-}
-var marked = (each, hits) => each.steps?.some((step2) => hits.has(step2)) ? { ...each, marked: true } : each;
-function elapsed(intervals) {
-  let [start2, end] = [Infinity, -Infinity];
-  for (const interval2 of intervals) {
-    if (!interval2) continue;
-    start2 = Math.min(start2, interval2[0]);
-    end = Math.max(end, interval2[1]);
-  }
-  return end >= start2 ? end - start2 : null;
-}
-function clock(line, time, columns) {
-  const taken = elapsed(line.flatMap((each) => (each.steps ?? []).map((step2) => time[step2])));
-  return taken ? [span(duration(taken).padStart(columns - width(line)), "muted")] : [];
-}
-function started(line, time, columns) {
-  const own = line.filter(({ text: text2, steps: at }) => at && !text2.endsWith("{")).flatMap(({ steps: at = [] }) => at);
-  const start2 = own.length ? time[own[0]]?.[0] : void 0;
-  return start2 === void 0 ? [] : [span(timeOf(start2).padStart(columns - width(line)), "muted")];
-}
-function summary(process, time) {
-  const all = steps(process).map(([step2]) => step2);
-  const failed = all.filter((step2) => step2.failed).length;
-  const taken = elapsed(time);
-  const names = /* @__PURE__ */ new Map();
-  for (const { actor, name } of all) if (actor === "tool" && name) names.set(name, (names.get(name) ?? 0) + 1);
-  const top = [...names].sort(([, a], [, b]) => b - a).slice(0, TOP);
-  return [
-    span(plural(all.length, "step")),
-    ...failed ? [span(" \xB7 ", "muted"), span(`${failed} failed`, "fail")] : [],
-    ...taken === null ? [] : [span(` \xB7 ${duration(taken)}`, "muted")],
-    ...top.map(([name, count]) => span(` \xB7 ${name} ${count}`, "muted"))
-  ];
-}
-
-// src/text/screen.ts
-var START = { shown: null, subject: null, query: null, top: "tail" };
-var LIVE = 5e3;
-var AWAY = 6e5;
-var WAITING = [
-  [span("Waiting for an agent.", "strong")],
-  [span("Start Claude Code or Codex in this folder, or follow other traces with tracegram live logs/", "muted")]
+// src/text/strip.ts
+var FAILED = { cell: "\u2717", tone: "fail" };
+var LOOKS = [
+  ["human", { cell: "\u2503", tone: "human" }],
+  ["agent", { cell: "\u2588", tone: "agent" }],
+  ["code", { cell: "\u2583", tone: "code" }],
+  ["tool", { cell: "\u2585", tone: "tool" }],
+  ["model", { cell: "\u2581", tone: "model" }]
 ];
-function state(idle, doing2) {
-  if (idle < LIVE) return span("\u25CF live", "good");
-  if (idle >= AWAY) return span(`idle ${duration(idle / 1e3)}`, "muted");
-  return doing2 ? span(`\u25CF ${doing2} ${duration(idle / 1e3)}`, "good") : span(`\u25CF your turn ${duration(idle / 1e3)}`, "human");
+var LEGEND = [...LOOKS, ["failed", FAILED]].flatMap(([name, { cell, tone }]) => [span(`${cell} `, tone), span(`${name}   `, "muted")]);
+function look(steps2) {
+  if (steps2.some((step2) => step2.failed)) return FAILED;
+  return LOOKS.find(([actor]) => steps2.some((step2) => step2.actor === actor))?.[1] ?? FAILED;
 }
-function header({ project, name, modified, position, total }, doing2, now) {
-  return [
-    span(project, "strong"),
-    span(` \xB7 ${short(name)} \xB7 `, "muted"),
-    state(now - modified, doing2),
-    ...total > 1 ? [span(` \xB7 ${position} of ${total}`, "muted")] : []
-  ];
-}
-var patternLines = ({ patterns }, query) => patterns.map(({ name, policy, count }, index) => [
-  span(`${index + 1} `, "strong"),
-  { ...span(`${name} \xD7${count}`, "fail"), ...policy === query ? { marked: true } : {} }
-]);
-function searchLine({ search }) {
-  if (!search) return [];
-  return [[span(search.text), search.error ? span(`  ${search.error}`, "fail") : span(`  ${search.count} found`, "muted")]];
-}
-var centered = (line, room, end) => Math.min(Math.max(0, line - Math.floor(room / 2)), end);
-function topOf(top, marked2, room, end) {
-  if (typeof top === "number") return Math.min(top, end);
-  return top === "match" && marked2.length ? centered(marked2[marked2.length - 1], room, end) : end;
-}
-function draw({ shown: shown2, subject, query, top: wanted }, { columns, rows }, now) {
-  const found = subject ? scene(subject, columns, query) : null;
-  const above = shown2 && found ? [header(shown2, found.doing, now), found.summary, []] : [];
-  const patterns = found ? patternLines(found, query) : [];
-  const search = found ? searchLine(found) : [];
-  const room = Math.max(1, rows - above.length - patterns.length - search.length);
-  const lines = found?.trace ?? WAITING;
-  const end = Math.max(0, lines.length - room);
-  const top = topOf(wanted, found?.marked ?? [], room, end);
-  return { above, body: lines.slice(top, top + room), patterns, search, scene: found, top, room, end };
-}
-var scrolled = (view, line, { end }) => ({ ...view, top: line >= end ? "tail" : Math.max(0, line) });
-var searched2 = (view, query) => ({ ...view, query, top: query ? "match" : "tail" });
-function toggled(view, index, { scene: found }) {
-  const pattern = found?.patterns[index];
-  return pattern ? searched2(view, pattern.policy === view.query ? null : pattern.policy) : view;
+function strip(steps2, columns, hits = /* @__PURE__ */ new Set()) {
+  const cells = Math.min(steps2.length, columns);
+  const from = (cell) => Math.floor(cell * steps2.length / cells);
+  const line = [];
+  for (let index = 0; index < cells; index += 1) {
+    const [start2, end] = [from(index), from(index + 1)];
+    const { cell, tone } = look(steps2.slice(start2, end));
+    const marked2 = Array.from({ length: end - start2 }, (_, offset2) => start2 + offset2).some((step2) => hits.has(step2));
+    const last = line.at(-1);
+    if (last?.tone === tone && Boolean(last.marked) === marked2) last.text += cell;
+    else line.push({ ...span(cell, tone), ...marked2 ? { marked: marked2 } : {} });
+  }
+  return line;
 }
 
 // grammar/conventions.json
@@ -1535,8 +1326,8 @@ var conventions_default = {
       }
     },
     {
-      standard: "tracegram",
-      key: "tracegram.actor",
+      standard: "agentwatch",
+      key: "agentwatch.actor",
       values: {
         model: "model",
         tool: "tool",
@@ -1547,11 +1338,11 @@ var conventions_default = {
     }
   ],
   names: {
-    tool: ["gen_ai.tool.name", "tool.name", "ai.toolCall.name", "traceloop.entity.name", "tracegram.name"],
-    agent: ["gen_ai.agent.name", "agent.name", "traceloop.entity.name", "tracegram.name"],
-    code: ["gen_ai.workflow.name", "traceloop.entity.name", "tracegram.name"],
-    model: ["tracegram.name"],
-    human: ["tracegram.name"]
+    tool: ["gen_ai.tool.name", "tool.name", "ai.toolCall.name", "traceloop.entity.name", "agentwatch.name"],
+    agent: ["gen_ai.agent.name", "agent.name", "traceloop.entity.name", "agentwatch.name"],
+    code: ["gen_ai.workflow.name", "traceloop.entity.name", "agentwatch.name"],
+    model: ["agentwatch.name"],
+    human: ["agentwatch.name"]
   },
   failure: {
     status: [2, "2", "ERROR", "STATUS_CODE_ERROR"],
@@ -1633,12 +1424,157 @@ var conventions_default = {
       message: "model",
       finish: "model"
     }
+  },
+  commands: {
+    shells: [
+      "bash",
+      "sh",
+      "zsh",
+      "shell",
+      "powershell",
+      "terminal",
+      "local_shell",
+      "exec_command",
+      "shell_command",
+      "execute_bash",
+      "run_shell_command",
+      "run_terminal_cmd"
+    ],
+    fields: ["command", "cmd"],
+    setup: [
+      "cd",
+      "echo",
+      "export",
+      "for",
+      "if",
+      "mkdir",
+      "popd",
+      "printf",
+      "pushd",
+      "set",
+      "set-location",
+      "sleep",
+      "source",
+      "true",
+      "unset",
+      "until",
+      "while",
+      "write-host",
+      "write-output"
+    ],
+    wrappers: ["command", "do", "env", "exec", "nohup", "sudo", "then", "time", "timeout", "xargs"],
+    programs: [
+      "brew",
+      "bun",
+      "bunx",
+      "cargo",
+      "docker",
+      "gh",
+      "git",
+      "go",
+      "just",
+      "kubectl",
+      "make",
+      "npm",
+      "npx",
+      "pip",
+      "pnpm",
+      "poetry",
+      "python",
+      "python3",
+      "uv",
+      "uvx",
+      "yarn"
+    ]
   }
 };
+
+// src/standards/records.ts
+var READ_DEPTH = 24;
+var NANOSECONDS = 1e9;
+var MICROSECONDS = 1e6;
+var MILLISECONDS = 1e3;
+var SECONDS = 1;
+var EARLIEST = -62135596800;
+var LATEST = 253402300799;
+var ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i;
+var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var list = (value) => Array.isArray(value) ? value : [];
+var objects = (value) => list(value).filter(isObject);
+var mapping = (value) => isObject(value) ? value : {};
+var first = (...values) => values.find((value) => value !== void 0 && value !== null) ?? null;
+function truthy(value) {
+  if (Array.isArray(value)) return value.length > 0;
+  if (isObject(value)) return Object.keys(value).length > 0;
+  return typeof value === "number" ? value !== 0 : Boolean(value);
+}
+function records(source) {
+  if (typeof source === "string") return parse2(source);
+  if (Array.isArray(source)) return source;
+  if (isObject(source)) return [source];
+  throw new TypeError(`expected records, a record, or JSON text, found ${source === null ? "null" : typeof source}`);
+}
+function parse2(content) {
+  try {
+    const loaded = JSON.parse(content);
+    return Array.isArray(loaded) ? loaded : [loaded];
+  } catch {
+    return content.split(/\r?\n/).flatMap((line) => {
+      try {
+        return line.trim() ? [JSON.parse(line)] : [];
+      } catch {
+        return [];
+      }
+    });
+  }
+}
+function literal(value) {
+  const found = text(value)?.trim();
+  if (!found) return null;
+  return found.startsWith("$") ? `./${found}` : found;
+}
+function text(value) {
+  if (typeof value === "string") return value;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Number.isInteger(value) ? BigInt(value).toString() : String(value);
+}
+function seconds(value, perSecond = NANOSECONDS) {
+  if (value === void 0 || value === null || value === "" || typeof value === "boolean") return null;
+  let parsed = NaN;
+  if (typeof value === "number" || typeof value === "string" && /^\d+(\.\d+)?$/.test(value)) parsed = Number(value) / perSecond;
+  else if (typeof value === "string") parsed = moment(value);
+  return parsed >= EARLIEST && parsed <= LATEST ? parsed : null;
+}
+function instant(value) {
+  if (typeof value !== "number") return seconds(value, SECONDS);
+  const magnitude = Math.abs(value);
+  const scale = magnitude < 1e11 ? SECONDS : magnitude < 1e14 ? MILLISECONDS : magnitude < 1e17 ? MICROSECONDS : NANOSECONDS;
+  return seconds(value, scale);
+}
+function moment(value) {
+  const found = ISO.exec(value.trim());
+  if (!found) return NaN;
+  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6].map((index) => Number(found[index] ?? 0));
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  const valid = year >= 1 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  if (!valid || hour > 23 || minute > 59 || second > 59) return NaN;
+  const micros = Number((found[7] ?? "").padEnd(6, "0").slice(0, 6));
+  return (date.getTime() * 1e3 + micros) / 1e6 - offset(found[8]);
+}
+function offset(zone) {
+  if (!zone || zone.toUpperCase() === "Z") return 0;
+  const digits = zone.slice(1).replace(":", "");
+  const [hours, minutes] = [Number(digits.slice(0, 2)), Number(digits.slice(2))];
+  if (hours > 23 || minutes > 59) return NaN;
+  return (zone.startsWith("-") ? -1 : 1) * (hours * 3600 + minutes * 60);
+}
 
 // src/standards/conventions.ts
 var CONVENTIONS = conventions_default;
 var MESSAGES = CONVENTIONS.messages;
+var COMMANDS = CONVENTIONS.commands;
 var OPENHANDS = CONVENTIONS.trajectories.openhands;
 var OPERATIONS = new Set(CONVENTIONS.rules.flatMap((rule) => Object.keys(rule.values)));
 var VOCABULARY = new Map(
@@ -1646,6 +1582,265 @@ var VOCABULARY = new Map(
     (table) => Object.entries(table).map(([key2, value]) => [key2.toLowerCase(), value])
   )
 );
+
+// src/standards/commands.ts
+var [SHELLS, SETUP, WRAPPERS, PROGRAMS] = [COMMANDS.shells, COMMANDS.setup, COMMANDS.wrappers, COMMANDS.programs].map((names) => new Set(names));
+var QUOTED = /"[^"]*"|'[^']*'/g;
+var SEPARATOR = /&&|\|\||[;\n|]/;
+var ASSIGNMENT = /^\w+=/;
+var OPTION = /^[-\d]/;
+var HARMLESS = /^(-m|-q|-y|--yes)$/;
+var PROGRAM = /^[A-Za-z][\w.+-]*$/;
+var SUBCOMMAND = /^[A-Za-z][\w:-]*$/;
+var RUNS = "run";
+var isShell = (tool) => tool !== null && SHELLS.has(tool.toLowerCase());
+function commandOf(input) {
+  const text2 = isObject(input) ? written(input) : null;
+  if (!text2) return null;
+  const found = text2.replace(QUOTED, '""').split(SEPARATOR).flatMap((part) => invoked(part) ?? []);
+  return found.find((command) => !SETUP.has(command.toLowerCase())) ?? found[0] ?? null;
+}
+function written(input) {
+  const command = COMMANDS.fields.map((field) => input[field]).find((value) => typeof value === "string" || Array.isArray(value));
+  if (!Array.isArray(command)) return command ?? null;
+  const isWrapped = SHELLS.has(nameOf(String(command[0]))) && String(command[1]).startsWith("-");
+  return isWrapped ? String(command[command.length - 1]) : command.join(" ");
+}
+var nameOf = (path) => path.split("/").at(-1) ?? path;
+var after = (words, skipped) => {
+  const start2 = words.findIndex((word) => !skipped.test(word));
+  return start2 < 0 ? [] : words.slice(start2);
+};
+function invoked(part) {
+  let words = after(part.replace(/^[\s({]+|[\s)}]+$/g, "").split(/\s+/), ASSIGNMENT);
+  while (WRAPPERS.has(words[0])) words = after(after(words.slice(1), OPTION), ASSIGNMENT);
+  const [path = "", ...rest] = words;
+  const program = nameOf(path);
+  if (!PROGRAM.test(program)) return null;
+  if (!PROGRAMS.has(program)) return program;
+  const [subcommand = "", script = ""] = after(rest, HARMLESS);
+  if (!SUBCOMMAND.test(subcommand)) return program;
+  return [program, subcommand, ...subcommand === RUNS && SUBCOMMAND.test(script) ? [script] : []].join(" ");
+}
+
+// src/standards/runs.ts
+function run(id, { node, time }) {
+  if (!isGround(node)) return null;
+  return { id, process: print(node), time };
+}
+
+// src/text/together.ts
+function together(runs2) {
+  const files = /* @__PURE__ */ new Map();
+  for (const shift of runs2.flatMap(shifts)) for (const file of new Set(shift.touches.map(({ step: step2 }) => step2.resource ?? ""))) append(files, file, shift);
+  const meetings = /* @__PURE__ */ new Map();
+  const numbers = /* @__PURE__ */ new Map();
+  for (const [file, visitors] of files) {
+    const shared = visitors.flatMap((shift) => visits(shift, file, visitors));
+    const agents = new Set(shared.map(({ agent }) => agent));
+    if (agents.size < 2) continue;
+    const key2 = [...agents].map((agent) => remember(numbers, agent, () => numbers.size)).sort((a, b) => a - b);
+    meetings.set(key2.join(), [...meetings.get(key2.join()) ?? [], ...shared]);
+  }
+  return [...meetings.values()].flatMap(met);
+}
+function shifts({ id, process, time }) {
+  const found = [];
+  const agents = [{ run: id, name: short(id), parent: null }];
+  const working = [null];
+  steps(trace(process)).forEach(([step2, depth], position) => {
+    if (step2.body) [agents[depth + 1], working[depth + 1]] = [{ run: id, name: step2.name, parent: agents[depth] }, null];
+    const at = time[position];
+    if (step2.actor === "human") working[depth] = null;
+    else if (at) {
+      const shift = working[depth] ?? { agent: agents[depth], from: at[0], to: at[1], touches: [] };
+      if (shift !== working[depth]) found.push(shift);
+      shift.to = Math.max(shift.to, at[1]);
+      if (step2.resource && !isShell(step2.name)) shift.touches.push({ step: step2, at });
+      working[depth] = shift;
+    }
+  });
+  return found;
+}
+var isWithin = (agent, ancestor) => agent !== null && (agent === ancestor || isWithin(agent.parent, ancestor));
+function isUnaware({ agent, from }, at, other) {
+  if (other.agent === agent || at < other.from) return false;
+  return (isWithin(other.agent, agent) ? at : from) <= other.to;
+}
+function visits(shift, file, visitors) {
+  return shift.touches.filter(({ step: step2, at: [start2] }) => step2.resource === file && visitors.some((other) => isUnaware(shift, start2, other))).map((touch) => ({ ...touch, agent: shift.agent }));
+}
+function met(visited) {
+  const agents = /* @__PURE__ */ new Map();
+  for (const visit of [...visited].sort((a, b) => a.at[0] - b.at[0])) append(agents, visit.agent, visit);
+  const runs2 = [...new Set([...agents.keys()].map((agent) => agent.run))].sort();
+  const process = timedParallel(
+    [...agents].map(([{ name }, own]) => {
+      const span2 = [own[0].at[0], Math.max(...own.map(({ at }) => at[1]))];
+      return timedStep("agent", { name }, span2, timedSequence(own.map(({ step: step2, at }) => timedStep(step2.actor, { ...step2, sig: null }, at))));
+    })
+  );
+  const found = run(runs2.map(short).join(" + "), process);
+  return found ? [{ runs: runs2, trace: found }] : [];
+}
+
+// src/text/scene.ts
+var CLOCK = 6;
+var BAR = 8;
+var WIDE = 56;
+var USUAL = 0.95;
+var TOP = 4;
+var SCENES = /* @__PURE__ */ new WeakMap();
+var scene = (subject, columns, query) => remember(
+  remember(SCENES, subject, () => /* @__PURE__ */ new Map()),
+  `${columns} ${query ?? ""}`,
+  () => composed(subject, columns, query)
+);
+var NEARBY = 36e5;
+var subjectOf = (earlier, run2, others) => earlier?.run === run2 && earlier.others.length === others.length && others.every((each, index) => each === earlier.others[index]) ? earlier : { run: run2, others };
+function composed({ run: run2, others }, columns, query) {
+  const process = trace(run2.process);
+  const meetings = together([run2, ...others]).filter(({ runs: runs2 }) => runs2.includes(run2.id)).map(({ trace: met2 }) => ({ process: trace(met2.process), time: met2.time }));
+  const meetingsOf = ({ policy }) => meetings.filter((meeting) => matches(meeting.process, policy).length);
+  const shared = PATTERNS.find((pattern) => pattern.together && pattern.policy === query);
+  const { process: drawn, time } = shared ? inTurn(meetingsOf(shared)) : { process, time: run2.time };
+  const search = query ? searched(drawn, query) : null;
+  const hits = new Set(search?.steps);
+  const timed = time.some(Boolean);
+  const bars = timed && !shared && columns >= WIDE ? BAR : 0;
+  const room = Math.max(1, timed ? columns - CLOCK - bars - 1 : columns);
+  const lines = layout(drawn, room, !shared).map((line) => clipped(line, room).map((each) => marked(each, hits)));
+  return {
+    summary: summary(process, run2.time),
+    strip: strip(
+      steps(drawn).map(([step2]) => step2),
+      columns,
+      hits
+    ),
+    doing: doing(process),
+    trace: timed ? (shared ? started : clocked)(lines, time, columns, bars) : lines,
+    patterns: PATTERNS.flatMap((pattern) => {
+      const count = pattern.together ? meetingsOf(pattern).length : matches(process, pattern.policy, { partial: true }).length;
+      return count ? [{ ...pattern, count }] : [];
+    }),
+    search: search && { text: search.text, count: search.count, error: search.error },
+    marked: lines.flatMap((line, index) => line.some((each) => each.marked) ? [index] : [])
+  };
+}
+function inTurn(meetings) {
+  const { node, time } = timedSequence(meetings.map(({ process, time: own }) => ({ node: process, time: own, branches: [] })));
+  return { process: node, time };
+}
+function doing(process) {
+  const last = process.t === "seq" ? process.items[process.items.length - 1] : process;
+  if (last?.t !== "step") return children(process).length ? "working" : null;
+  if (last.actor === "model") return null;
+  return last.actor === "human" ? "thinking" : label(shortened({ ...last, sig: null }));
+}
+function searched(process, text2) {
+  try {
+    const found = matches(process, text2, { partial: true });
+    return { text: text2, count: found.length, error: null, steps: found.flatMap((hit) => hit.steps) };
+  } catch (error) {
+    return { text: text2, count: 0, error: (error instanceof Error ? error.message : String(error)).split("\n")[0], steps: [] };
+  }
+}
+var marked = (each, hits) => each.steps?.some((step2) => hits.has(step2)) ? { ...each, marked: true } : each;
+function elapsed(intervals) {
+  let [start2, end] = [Infinity, -Infinity];
+  for (const interval2 of intervals) {
+    if (!interval2) continue;
+    start2 = Math.min(start2, interval2[0]);
+    end = Math.max(end, interval2[1]);
+  }
+  return end >= start2 ? end - start2 : null;
+}
+var right = (line, text2, columns) => [...line, span(text2.padStart(columns - width(line)), "muted")];
+var typical = (values) => [...values].sort((a, b) => a - b)[Math.ceil(USUAL * (values.length - 1))];
+function clocked(lines, time, columns, bars) {
+  const taken = lines.map((line) => elapsed(line.flatMap((each) => (each.steps ?? []).map((step2) => time[step2]))) ?? 0);
+  const most = typical(taken.filter(Boolean));
+  return lines.map(
+    (line, index) => taken[index] ? right(line, `${bars ? bar(Math.min(1, taken[index] / most), bars) : ""}${duration(taken[index]).padStart(CLOCK)}`, columns) : line
+  );
+}
+function started(lines, time, columns) {
+  return lines.map((line) => {
+    const own = line.filter(({ text: text2, steps: at }) => at && !text2.endsWith("{")).flatMap(({ steps: at = [] }) => at);
+    const start2 = own.length ? time[own[0]]?.[0] : void 0;
+    return start2 === void 0 ? line : right(line, timeOf(start2), columns);
+  });
+}
+function summary(process, time) {
+  const all = steps(process).map(([step2]) => step2);
+  const failed = all.filter((step2) => step2.failed).length;
+  const recovered = failures(process).filter(({ isRecovered }) => isRecovered).length;
+  const taken = elapsed(time);
+  const names = /* @__PURE__ */ new Map();
+  for (const { actor, name } of all) if (actor === "tool" && name) names.set(name, (names.get(name) ?? 0) + 1);
+  const top = [...names].sort(([, a], [, b]) => b - a).slice(0, TOP);
+  return [
+    span(plural(all.length, "step")),
+    ...failed ? [span(" \xB7 ", "muted"), span(`${failed} failed`, "fail")] : [],
+    ...recovered ? [span(` \xB7 ${recovered} recovered`, "good")] : [],
+    ...taken === null ? [] : [span(` \xB7 ${duration(taken)}`, "muted")],
+    ...top.map(([name, count]) => span(` \xB7 ${name} ${count}`, "muted"))
+  ];
+}
+
+// src/text/screen.ts
+var START = { shown: null, subject: null, query: null, top: "tail" };
+var LIVE = 5e3;
+var AWAY = 6e5;
+var WAITING = [
+  [span("Waiting for an agent.", "strong")],
+  [span("Start Claude Code or Codex in this folder, or follow other traces with agentwatch live logs/", "muted")]
+];
+function state({ modified }, doing2, now) {
+  const idle = now - modified;
+  if (idle < LIVE) return span(`\u25CF ${doing2 ?? "live"}`, "good");
+  if (idle >= AWAY) return span(`idle ${duration(idle / 1e3)}`, "muted");
+  return doing2 ? span(`\u25CF ${doing2} ${duration(idle / 1e3)}`, "good") : span(`\u25CF your turn ${duration(idle / 1e3)}`, "human");
+}
+function header(shown2, doing2, now) {
+  const { project, name, position, total } = shown2;
+  return [
+    span(project, "strong"),
+    span(` \xB7 ${short(name)} \xB7 `, "muted"),
+    state(shown2, doing2, now),
+    ...total > 1 ? [span(` \xB7 ${position} of ${total}`, "muted")] : []
+  ];
+}
+var patternLines = ({ patterns }, query) => patterns.map(({ name, policy, count }, index) => [
+  span(`${index + 1} `, "strong"),
+  { ...span(`${name} \xD7${count}`, "fail"), ...policy === query ? { marked: true } : {} }
+]);
+function searchLine({ search }) {
+  if (!search) return [];
+  return [[span(search.text), search.error ? span(`  ${search.error}`, "fail") : span(`  ${search.count} found`, "muted")]];
+}
+var centered = (line, room, end) => Math.min(Math.max(0, line - Math.floor(room / 2)), end);
+function topOf(top, marked2, room, end) {
+  if (typeof top === "number") return Math.min(top, end);
+  return top === "match" && marked2.length ? centered(marked2[marked2.length - 1], room, end) : end;
+}
+function draw({ shown: shown2, subject, query, top: wanted }, { columns, rows }, now) {
+  const found = subject ? scene(subject, columns, query) : null;
+  const above = shown2 && found ? [header(shown2, found.doing, now), found.summary, found.strip, []] : [];
+  const patterns = found ? patternLines(found, query) : [];
+  const search = found ? searchLine(found) : [];
+  const room = Math.max(1, rows - above.length - patterns.length - search.length);
+  const lines = found?.trace ?? WAITING;
+  const end = Math.max(0, lines.length - room);
+  const top = topOf(wanted, found?.marked ?? [], room, end);
+  return { above, body: lines.slice(top, top + room), patterns, search, scene: found, top, room, end };
+}
+var scrolled = (view, line, { end }) => ({ ...view, top: line >= end ? "tail" : Math.max(0, line) });
+var searched2 = (view, query) => ({ ...view, query, top: query ? "match" : "tail" });
+function toggled(view, index, { scene: found }) {
+  const pattern = found?.patterns[index];
+  return pattern ? searched2(view, pattern.policy === view.query ? null : pattern.policy) : view;
+}
 
 // src/standards/messages.ts
 var ROLES = MESSAGES.roles;
@@ -1782,7 +1977,7 @@ function invoke(each, depth) {
   return timedStep(each.actor, fields, interval(each.start, earliest(each.end, each.start)), body);
 }
 var interval = (start2, end) => start2 !== null && end !== null && end >= start2 ? [start2, end] : null;
-function resourceOf(input, base = null) {
+function resourceOf(name, input, base = null) {
   let fields = input;
   if (typeof input === "string") {
     try {
@@ -1792,12 +1987,12 @@ function resourceOf(input, base = null) {
     }
   }
   const found = RESOURCES.map((key2) => mapping(fields)[key2]).find((value) => typeof value === "string" && value.length > 0);
-  if (!found) return null;
+  if (!found) return isShell(name) ? commandOf(fields) : null;
   if (base === null || !["/", "\\"].some((separator) => found.startsWith(base + separator))) return literal(found);
   return literal(found.slice(base.length + 1).replace(/\\/g, "/"));
 }
 function placed2(found, input, base = null) {
-  found.resource = resourceOf(input, base);
+  found.resource = resourceOf(text(found.name), input, base);
   return found;
 }
 function callsIn(message, at, base = null) {
@@ -1817,7 +2012,7 @@ function callsIn(message, at, base = null) {
   }
   return calls;
 }
-function outcome(block) {
+function outcome2(block) {
   const gemini = block.functionResponse;
   const bedrock = block.toolResult;
   if (block.type === "tool_result") return [text(block.tool_use_id), truthy(block.is_error)];
@@ -1827,7 +2022,7 @@ function outcome(block) {
 }
 function user(message, transcript, at, spoken = true) {
   const all = blocks(message);
-  const outcomes = all.map(outcome).filter((each) => each !== null);
+  const outcomes = all.map(outcome2).filter((each) => each !== null);
   for (const [id, erred] of outcomes) transcript.result(id, erred, at);
   const content = message.content;
   const said = typeof content === "string" || outcomes.length < all.length;
@@ -1932,7 +2127,7 @@ function follow(files, path) {
 }
 
 // src/pane/register.ts
-var PANE = "tracegram";
+var PANE = "agentwatch";
 var SEAT = { columns: 64, rows: 24 };
 var REFRESH = 1e3;
 var FIELD = 1;
@@ -1950,7 +2145,7 @@ var STYLES = {
   _: {}
 };
 var state2 = { view: START, drawn: null, timer: null, followed: null, isReading: false };
-var nameOf = (path) => path.split(/[\\/]/).at(-1) ?? path;
+var nameOf2 = (path) => path.split(/[\\/]/).at(-1) ?? path;
 function filesOf($) {
   return {
     stat: (path) => $.fs.stat(path),
@@ -1966,8 +2161,8 @@ async function refresh($) {
     if (!path) return;
     if (state2.followed?.path !== path) state2.followed = { path, advance: follow(filesOf($), path) };
     const { subject, modified } = await state2.followed.advance();
-    const project = nameOf(await $.session.root());
-    const name = nameOf(path).replace(/\.jsonl$/, "");
+    const project = nameOf2(await $.session.root());
+    const name = nameOf2(path).replace(/\.jsonl$/, "");
     state2.view = { ...state2.view, subject, shown: { project, name, modified, position: 1, total: 1 } };
   } catch {
     state2.followed = null;
@@ -2013,14 +2208,14 @@ function pane($, event, drawn) {
 function register(on) {
   on("session.start", async ($, event, next) => {
     await $.command.register({
-      name: "tracegram",
+      name: "agentwatch",
       description: "Watch this session as a trace in a pane, or find a pattern in it",
       argumentHint: "[pattern]",
       immediate: true
     });
     return next(event);
   });
-  on("command.run", { command: "tracegram" }, async ($, { args }) => {
+  on("command.run", { command: "agentwatch" }, async ($, { args }) => {
     if (args.trim()) change($, searched2(state2.view, args.trim()));
     await $.ui.open({ id: PANE, title: PANE, ...SEAT });
     return {};

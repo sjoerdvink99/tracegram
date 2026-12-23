@@ -3,12 +3,12 @@
 Bug reports, new trace formats and fixes are welcome. You need Node 22 or later.
 
 ```bash
-git clone https://github.com/sjoerdvink99/tracegram && cd tracegram
+git clone https://github.com/sjoerdvink99/agentwatch && cd agentwatch
 npm ci
 npm run check
 ```
 
-`npm run check` runs what CI runs. `npm link` makes the working copy your `tracegram` command, and `claude --plugin-dir plugin` starts Claude Code with the working copy of the plugin. Run `npm run build` after a change to see it in either.
+`npm run check` runs what CI runs. `npm link` makes the working copy your `agentwatch` command, and `claude --plugin-dir plugin` starts Claude Code with the working copy of the plugin. Run `npm run build` after a change to see it in either.
 
 | | |
 |---|---|

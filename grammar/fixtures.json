@@ -29,7 +29,9 @@
     "model?*",
     "model!*",
     "~tool{ model }",
-    "tool[2]{3}"
+    "tool[2]{3}",
+    "tool.$x@$f! -> ... -> tool.$x@$f~!",
+    "tool.Bash@\"npm test\"~!"
   ],
   "canonical": [
     ["model{0,1} -> tool{0,}", "model? -> tool*"],
@@ -182,7 +184,14 @@
     ["model -> tool.grep! -> model -> tool.grep! -> model -> tool.ls!", "tool.$x! -> model -> tool.$x!", ["tool.grep! -> model -> tool.grep!"]],
     ["model -> tool.edit@a -> model -> tool.edit@b", "tool.edit@b", ["tool.edit@b"]],
     ["model -> tool.delete -> human -> tool.delete", "~human -> tool.delete", ["model -> tool.delete"]],
-    ["tool.\"a b\"! -> model -> tool.\"a b\"!", "tool.$x! -> model -> tool.$x!", ["tool.\"a b\"! -> model -> tool.\"a b\"!"]]
+    ["tool.\"a b\"! -> model -> tool.\"a b\"!", "tool.$x! -> model -> tool.$x!", ["tool.\"a b\"! -> model -> tool.\"a b\"!"]],
+    ["tool.a! -> model -> tool.a -> model -> tool.a!", "tool.a~!", ["tool.a"]],
+    [
+      "model -> (tool.Edit@a || tool.Read@b) -> model -> (tool.Edit@a || tool.Edit@c)",
+      "tool.Edit@$f -> ... -> tool.Edit@$f",
+      ["(tool.Edit@a || tool.Read@b) -> model -> (tool.Edit@a || tool.Edit@c)"]
+    ],
+    ["model -> (tool.a || tool.b) -> model", "~tool.a -> model", []]
   ],
   "fold": [
     ["model -> tool -> model -> tool -> model", "(model -> tool){2} -> model"],
@@ -210,7 +219,8 @@
     ["~tool", null],
     ["tool.$x", null],
     ["tool@$f", null],
-    ["tool.edit@\"src/a.ts\"", 1]
+    ["tool.edit@\"src/a.ts\"", 1],
+    ["tool.a~!", null]
   ],
   "positions": [
     ["model -> tool! -> model -> tool! -> model", "(model -> tool!){2,}", [[0, 1, 2, 3]]],
@@ -228,7 +238,8 @@
     "no tool.Edit@$f with tool.Edit@$f",
     "every tool.edit! before tool.read",
     "no ... -> tool.delete",
-    "every tool.edit after tool.read@$f"
+    "every tool.edit after tool.read@$f",
+    "every tool.$x@$f! before tool.$x@$f~!"
   ],
   "policyErrors": [
     ["every (tool -> model) after human", 6, "a rule relates one step to another"],
@@ -277,7 +288,16 @@
     ["tool.edit@a", "every tool.edit after tool.read@$f", [["every tool.edit after tool.read@$f", [0]]]],
     ["tool.read@a -> tool.edit@b", "every tool.edit@$f after tool.read@$f", [["every tool.edit@$f after tool.read@$f", [1]]]],
     ["tool.read@a -> tool.edit@a -> tool.edit@b", "every tool.edit@$f after tool.read@$f", [["every tool.edit@$f after tool.read@$f", [2]]]],
-    ["(tool.edit@a || tool.read@a) -> tool.edit@b", "no tool.edit@$f with tool.read@$f", [["no tool.edit@$f with tool.read@$f", [0, 1]]]]
+    ["(tool.edit@a || tool.read@a) -> tool.edit@b", "no tool.edit@$f with tool.read@$f", [["no tool.edit@$f with tool.read@$f", [0, 1]]]],
+    ["tool.Bash@test! -> model -> tool.Bash@test", "every tool.$x@$f! before tool.$x@$f~!", []],
+    [
+      "tool.Bash@test! -> model -> tool.Bash@test!",
+      "every tool.$x@$f! before tool.$x@$f~!",
+      [
+        ["every tool.$x@$f! before tool.$x@$f~!", [0]],
+        ["every tool.$x@$f! before tool.$x@$f~!", [2]]
+      ]
+    ]
   ],
   "partial": [
     ["model -> tool", "(model -> tool[])* -> model", []],

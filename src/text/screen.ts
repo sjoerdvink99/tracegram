@@ -13,20 +13,24 @@ const LIVE = 5_000;
 const AWAY = 600_000;
 const WAITING: Line[] = [
   [span("Waiting for an agent.", "strong")],
-  [span("Start Claude Code or Codex in this folder, or follow other traces with tracegram live logs/", "muted")],
+  [span("Start Claude Code or Codex in this folder, or follow other traces with agentwatch live logs/", "muted")],
 ];
 
-function state(idle: number, doing: string | null): Span {
-  if (idle < LIVE) return span("● live", "good");
+export const isIdle = ({ modified }: Shown, now: number): boolean => now - modified >= AWAY;
+
+export function state({ modified }: Shown, doing: string | null, now: number): Span {
+  const idle = now - modified;
+  if (idle < LIVE) return span(`● ${doing ?? "live"}`, "good");
   if (idle >= AWAY) return span(`idle ${duration(idle / 1000)}`, "muted");
   return doing ? span(`● ${doing} ${duration(idle / 1000)}`, "good") : span(`● your turn ${duration(idle / 1000)}`, "human");
 }
 
-function header({ project, name, modified, position, total }: Shown, doing: string | null, now: number): Line {
+function header(shown: Shown, doing: string | null, now: number): Line {
+  const { project, name, position, total } = shown;
   return [
     span(project, "strong"),
     span(` · ${short(name)} · `, "muted"),
-    state(now - modified, doing),
+    state(shown, doing, now),
     ...(total > 1 ? [span(` · ${position} of ${total}`, "muted")] : []),
   ];
 }
@@ -51,7 +55,7 @@ function topOf(top: Top, marked: number[], room: number, end: number): number {
 
 export function draw({ shown, subject, query, top: wanted }: View, { columns, rows }: Size, now: number): Drawn {
   const found = subject ? scene(subject, columns, query) : null;
-  const above = shown && found ? [header(shown, found.doing, now), found.summary, []] : [];
+  const above = shown && found ? [header(shown, found.doing, now), found.summary, found.strip, []] : [];
   const patterns = found ? patternLines(found, query) : [];
   const search = found ? searchLine(found) : [];
   const room = Math.max(1, rows - above.length - patterns.length - search.length);

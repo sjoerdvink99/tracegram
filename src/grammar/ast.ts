@@ -16,6 +16,7 @@ export type Step = {
   sig: Sig | null;
   body: Node | null;
   failed: boolean;
+  passed: boolean;
   negated: boolean;
 };
 
@@ -40,7 +41,7 @@ export const MAX_CLAUSES = 1_000;
 export const isVariable = (key: string | null): key is string => key !== null && key.startsWith("$");
 
 export function step(actor: Actor, fields: Partial<Omit<Step, "t" | "actor">> = {}): Step {
-  return { t: "step", actor, name: null, resource: null, sig: null, body: null, failed: false, negated: false, ...fields };
+  return { t: "step", actor, name: null, resource: null, sig: null, body: null, failed: false, passed: false, negated: false, ...fields };
 }
 
 const isEmpty = (node: Node) => node.t === "seq" && node.items.length === 0;

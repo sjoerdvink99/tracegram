@@ -10,23 +10,18 @@ import { clipped, duration, plain, plural, span, width } from "../src/text/line"
 import { PATTERNS, matches } from "../src/text/patterns";
 import { scene, type Subject } from "../src/text/scene";
 import { START, draw, following, scrolled, searched, toggled, transcript } from "../src/text/screen";
-import { stats } from "../src/text/stats";
+import { stats as table, summarized } from "../src/text/stats";
 import type { Corpus } from "../src/text/findings";
 import { together } from "../src/text/together";
 import type { TracedRun } from "../src/standards/runs";
 
-const SESSIONS = read(readFileSync(new URL("../docs/assets/claude-code.jsonl", import.meta.url), "utf8"), {
-  run: "session",
-  actor: "actor",
-  name: "name",
-  start: "start",
-  end: "end",
-  failed: "failed",
-});
+const SESSIONS = read(readFileSync(new URL("../docs/assets/sessions.jsonl", import.meta.url), "utf8"));
 const GENERATED = Array.from({ length: 100 }, (_, seed) => print(trace(expression(random(seed), 4, true))));
 
 const written = (process: string, columns?: number) => layout(trace(process), columns).map(plain);
 const corpus = (runs: TracedRun[]): Corpus => ({ runs, together: [] });
+const PATH = /@"[^"]*"/g;
+const stats = (from: Corpus) => table(summarized(from));
 const alone = (only: TracedRun): Subject => ({ run: only, others: [] });
 const run = (process: string, time: TracedRun["time"] = []): TracedRun => ({ id: "r", process, time });
 
@@ -61,10 +56,11 @@ describe("layout", () => {
   });
 
   it("writes every real run as the expression it is, wrapped or not", () => {
+    const again = (process: string, columns: number) => print(trace(layout(trace(process), columns).map(plain).join("\n")));
     for (const process of [...SESSIONS.map((each) => each.process), ...GENERATED]) {
-      for (const columns of [Infinity, 60]) {
-        expect(print(trace(layout(trace(process), columns).map(plain).join("\n")))).toBe(print(trace(process)));
-      }
+      const short = process.replaceAll(PATH, "");
+      expect(again(process, Infinity)).toBe(print(trace(process)));
+      expect(again(short, 60)).toBe(print(trace(short)));
     }
   });
 
@@ -103,7 +99,7 @@ describe("lines", () => {
   });
 });
 
-const RETRIES = PATTERNS.find(({ name }) => name === "retries a tool that just failed") ?? PATTERNS[0];
+const RETRIES = PATTERNS.find(({ name }) => name === "repeats what just failed") ?? PATTERNS[0];
 
 describe("patterns", () => {
   it("are policies that real sessions break and a clean run keeps", () => {
@@ -127,7 +123,8 @@ describe("screen", () => {
 
   it("follows the tail until it is scrolled, and again at the end", () => {
     const tail = draw(view, size, 0);
-    expect(tail.above.map(plain)).toEqual(["app · 0123456789 · ● live · 1 of 2", "61 steps · 3 failed · t0 1 · t1 1 · t2 1 · t3 1", ""]);
+    const strip = `┃${"▅▁▅▅✗▁▅▅▅▁▅▅▅▁▅▅▅▁✗▅▅▅▁▅▅▅▁▅▅▅▁✗▅▅▁▅▅▅▅"}`;
+    expect(tail.above.map(plain)).toEqual(["app · 0123456789 · ● tool.t29 · 1 of 2", "61 steps · 3 failed · t0 1 · t1 1 · t2 1 · t3 1", strip, ""]);
     expect(plain(tail.body.at(-1) ?? [])).toBe("-> model -> tool.t29");
     const up = scrolled(view, tail.top - 1, tail);
     expect(up.top).toBe(tail.top - 1);
@@ -166,9 +163,9 @@ describe("screen", () => {
   });
 
   it("lists the patterns of a run and toggles them", () => {
-    const failing = { ...view, subject: alone(run("model -> tool.a! -> model -> tool.a! -> model")) };
+    const failing = { ...view, subject: alone(run("model -> tool.a@x! -> model -> tool.a@x! -> model")) };
     const drawn = draw(failing, size, 0);
-    expect(drawn.patterns.map(plain)).toEqual(["1 retries a tool that just failed ×1"]);
+    expect(drawn.patterns.map(plain)).toEqual(["1 repeats what just failed ×1"]);
     const on = toggled(failing, 0, drawn);
     expect(on.query).toBe(RETRIES.policy);
     expect(draw(on, size, 0).patterns[0][1].marked).toBe(true);
@@ -180,14 +177,22 @@ describe("screen", () => {
     expect(draw(START, size, 0).body.map(plain)[0]).toBe("Waiting for an agent.");
     const timed = { ...view, subject: alone(run("human -> model -> tool.a!", [null, [0, 2], [2, 65]])) };
     expect(transcript(timed, 40, 0).map(plain)).toEqual([
-      "app · 0123456789 · ● live · 1 of 2",
+      "app · 0123456789 · ● tool.a! · 1 of 2",
       "3 steps · 1 failed · 1m · a 1",
+      "┃▁✗",
       "",
       "human",
       "-> model -> tool.a!                   1m",
     ]);
-    const patterned = { ...view, subject: alone(run("model -> tool.a! -> model -> tool.a!")) };
-    expect(transcript(patterned, 40, 0).map(plain).at(-1)).toBe("1 retries a tool that just failed ×1");
+    const patterned = { ...view, subject: alone(run("model -> tool.a@x! -> model -> tool.a@x!")) };
+    expect(transcript(patterned, 40, 0).map(plain).at(-1)).toBe("1 repeats what just failed ×1");
+  });
+
+  it("keeps bars readable when one turn took all night", () => {
+    const turns = Array.from({ length: 40 }, (_, index) => `model -> tool.t${index}`).join(" -> ");
+    const time = Array.from({ length: 80 }, (_, index): [number, number] => [index * 10, index * 10 + (index === 41 ? 90_000 : 10)]);
+    const bars = scene(alone(run(turns, time)), 80, null).trace.map((line) => plain(line).replaceAll(/[^█]/g, "").length);
+    expect(new Set(bars)).toEqual(new Set([8]));
   });
 
   it("draws a run once for each width and query", () => {
@@ -298,7 +303,7 @@ describe("what an agent is doing", () => {
 describe("stats", () => {
   it("counts real sessions", () => {
     const lines = stats(corpus(SESSIONS)).map(plain);
-    expect(lines[0]).toMatch(/^\d+ runs · [\d,]+ steps · [\d.]+% failed$/);
+    expect(lines[0]).toMatch(/^\d+ runs · [\d,]+ steps · \d+ failed · \d+ recovered · [\d-]+ to [\d-]+$/);
     expect(lines).toContainEqual(expect.stringMatching(/^model +█+ +[\d,]+/));
     for (const { name } of PATTERNS) expect(lines.some((line) => line.slice(2).startsWith(name))).toBe(true);
   });
@@ -316,17 +321,17 @@ describe("stats", () => {
         )[0],
       ),
     ).toMatch(/\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/);
-    expect(plain(stats(corpus([run("model -> tool.a")]))[0])).toBe("1 run · 2 steps · 0.0% failed");
-    expect(plain(stats(corpus([run("model", [[1.7e9, 1.7e9 + 1]])]))[0])).toMatch(/failed · \d{4}-\d{2}-\d{2}$/);
-    expect(plain(stats(corpus([]))[0])).toBe("0 runs · 0 steps · 0.0% failed");
+    expect(plain(stats(corpus([run("model -> tool.a")]))[0])).toBe("1 run · 2 steps");
+    expect(plain(stats(corpus([run("model", [[1.7e9, 1.7e9 + 1]])]))[0])).toMatch(/1 step · \d{4}-\d{2}-\d{2}$/);
+    expect(plain(stats(corpus([]))[0])).toBe("0 runs · 0 steps");
     const many = run(Array.from({ length: 20 }, (_, index) => `tool.t${index}`).join(" -> "));
-    expect(stats(corpus([many])).map(plain)).toContain("and 5 more");
-    const failing = Array.from({ length: 4 }, (_, index) => ({ ...run("tool.a! -> model -> tool.a!"), id: `r${index}` }));
+    expect(stats(corpus([many])).map(plain)).toContain("and 8 more");
+    const failing = Array.from({ length: 4 }, (_, index) => ({ ...run("tool.a@x! -> model -> tool.a@x!"), id: `r${index}` }));
     const findings = stats(corpus(failing)).map(plain);
-    const at = findings.indexOf("✗ retries a tool that just failed · 4 of 4 runs (100.0%)");
-    expect(findings.slice(at + 1, at + 6)).toEqual([
-      "  no tool.$x! -> model -> tool.$x!",
-      ...["r1", "r2", "r3"].map((id) => `    ${id}  tool.a! -> model -> tool.a!`),
+    const at = findings.indexOf("✗ repeats what just failed · 4 of 4 runs (100.0%)");
+    expect(findings.slice(at + 2, at + 7)).toEqual([
+      "  no tool.$x@$f! -> model -> tool.$x@$f!",
+      ...["r1", "r2", "r3"].map((id) => `    ${id}  tool.a@x! -> model -> tool.a@x!`),
       "    and 1 more",
     ]);
   });

@@ -3,7 +3,7 @@ import { START, draw, scrolled, searched, toggled, type Drawn, type View } from 
 import type { Line, Span, Tone } from "../text/line";
 import { follow, type Files, type Followed } from "./transcript";
 
-const PANE = "tracegram";
+const PANE = "agentwatch";
 const SEAT = { columns: 64, rows: 24 };
 const REFRESH = 1_000;
 const FIELD = 1;
@@ -101,7 +101,7 @@ function pane($: Engine, event: PaneEvent, drawn: Drawn): Element {
 export function register(on: On): void {
   on("session.start", async ($, event, next) => {
     await $.command.register({
-      name: "tracegram",
+      name: "agentwatch",
       description: "Watch this session as a trace in a pane, or find a pattern in it",
       argumentHint: "[pattern]",
       immediate: true,
@@ -109,7 +109,7 @@ export function register(on: On): void {
     return next(event);
   });
 
-  on("command.run", { command: "tracegram" }, async ($, { args }) => {
+  on("command.run", { command: "agentwatch" }, async ($, { args }) => {
     if (args.trim()) change($, searched(state.view, args.trim()));
     await $.ui.open({ id: PANE, title: PANE, ...SEAT });
     return {};

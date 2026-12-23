@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parsePolicy } from "../grammar/parse";
 import { key, printClause } from "../grammar/print";
 import { trace } from "../grammar/trace";
+import { install } from "./install";
 import { policyOf, type Options } from "./options";
 import { neighbors } from "./sessions";
 import { records, runs } from "./sources";
@@ -13,13 +14,14 @@ import type { TracedRun } from "../standards/runs";
 import { PATTERNS, matches, type Pattern } from "../text/patterns";
 import { together } from "../text/together";
 
+const SHARED = PATTERNS.filter(({ together: isShared }) => isShared);
 const SUBAGENTS = new Set(MESSAGES.subagents);
 
 function candidate(event: Record_, base: string | null): string {
   const name = text(event.tool_name) ?? "";
   const input = mapping(event.tool_input);
   if (SUBAGENTS.has(name)) return `agent${suffix(literal(input.subagent_type))}`;
-  const resource = resourceOf(input, base);
+  const resource = resourceOf(name, input, base);
   return `tool${suffix(literal(name))}${resource ? `@${key(resource)}` : ""}`;
 }
 
@@ -86,21 +88,27 @@ export async function decide(input: string, policy: string | undefined, decision
     const step = candidate(event, directory(objects(lines)) ?? text(event.cwd));
     const current = isRecorded ? now : called(now, step, Date.now() / 1000);
     const isOwn = isRecorded || text(event.agent_id) === null;
-    const patterns = policy === undefined ? PATTERNS.filter((pattern) => isOwn || !pattern.together) : clausesOf(policy);
+    const patterns = policy === undefined ? (isOwn ? SHARED : []) : clausesOf(policy);
     const others = policy === undefined ? await active(transcript) : [];
     const before = counts(session(finished(lines), id), others, patterns);
     const broken = [...counts(current, others, patterns)].filter(([name, count]) => count > (before.get(name) ?? 0)).map(([name]) => name);
     if (!broken.length) return null;
-    const reason = `tracegram: ${broken.join(", ")}`;
+    const reason = `agentwatch: ${broken.join(", ")}`;
     return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: reason } });
   } catch (error) {
-    console.error(`tracegram guard: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`agentwatch guard: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
 
 export async function guard(options: Options): Promise<number> {
-  const decision = await decide(readFileSync(0, "utf8"), policyOf(options), options.deny ? "deny" : "ask");
+  const policy = policyOf(options);
+  if (policy !== undefined) parsePolicy(policy);
+  if (options.install) {
+    console.log(`agentwatch: guard is on in ${install(options, process.cwd())}`);
+    return 0;
+  }
+  const decision = await decide(readFileSync(0, "utf8"), policy, options.deny ? "deny" : "ask");
   if (decision) console.log(decision);
   return 0;
 }

@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: If you use this software in your research, please cite it.
 type: software
-title: "tracegram: A Grammar of Agent Processes"
+title: "agentwatch: A Grammar of Agent Processes"
 abstract: >-
-  tracegram is a formal grammar of LLM agent processes and a terminal tool that
+  agentwatch is a formal grammar of LLM agent processes and a terminal tool that
   shows, searches and checks the runs of agents in it. Every run becomes an
   expression over typed actors with sequence, parallelism, choice, repetition,
   nested contexts and failure. The same syntax writes designs, queries and
@@ -12,4 +12,4 @@ authors:
   - family-names: Vink
     given-names: Sjoerd
 license: MIT
-repository-code: https://github.com/sjoerdvink99/tracegram
+repository-code: https://github.com/sjoerdvink99/agentwatch

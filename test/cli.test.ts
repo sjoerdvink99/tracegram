@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import { version } from "../package.json";
 
-const folder = realpathSync(mkdtempSync(join(tmpdir(), "tracegram-cli-")));
+const folder = realpathSync(mkdtempSync(join(tmpdir(), "agentwatch-cli-")));
 const cli = join(folder, "cli", "main.js");
 const home = join(folder, "home");
 const project = join(folder, "project");
@@ -31,8 +31,8 @@ const call = (args: string[], input?: string, cwd = folder) => spawnSync(process
 describe("cli", () => {
   it("prints its version and its usage", () => {
     expect(call(["--version"]).stdout.trim()).toBe(version);
-    expect(call(["--help"]).stdout).toMatch(/^tracegram: see what your agent does/);
-    expect(call(["stats", "--nope"]).stderr).toMatch(/^tracegram: Unknown option '--nope'/);
+    expect(call(["--help"]).stdout).toMatch(/^agentwatch: see what your agents do/);
+    expect(call(["stats", "--nope"]).stderr).toMatch(/^agentwatch: Unknown option '--nope'/);
   });
 
   it("checks runs against a policy, failing when a run breaks it", () => {
@@ -52,10 +52,10 @@ describe("cli", () => {
     writeFileSync(join(folder, "long.jsonl"), '{"id":"long","process":"tool{8}"}\n');
     expect(call(["check", "long.jsonl", "--policy", "no tool{7,}"]).stdout).toContain("long  tool{8}");
     expect(call(["check", "approvals.jsonl", "--policy", "every tool"]).status).toBe(2);
-    expect(call(["check", "approvals.jsonl"]).stdout).toContain("✓ retries a tool that just failed");
+    expect(call(["check", "approvals.jsonl"]).stdout).toContain("✓ repeats what just failed");
     expect(call(["find", "tool.delete", "approvals.jsonl"]).stdout).toBe("good  tool.delete\nbad   tool.delete\n2 matches in 2 of 2 runs\n");
     expect(call(["find", "modle", "approvals.jsonl"]).status).toBe(2);
-    expect(call(["guard"], "{}").stderr).toMatch(/^tracegram guard: cannot read the transcript/);
+    expect(call(["guard"], "{}").stderr).toMatch(/^agentwatch guard: cannot read the transcript/);
   });
 
   it("guards a Claude Code tool call, asking when it would break the policy", () => {
@@ -90,7 +90,7 @@ describe("cli", () => {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "ask",
-        permissionDecisionReason: "tracegram: this call breaks no tool.Write after tool.WebFetch",
+        permissionDecisionReason: "agentwatch: this call breaks no tool.Write after tool.WebFetch",
       },
     });
     expect(
@@ -104,7 +104,7 @@ describe("cli", () => {
     );
     const broken = call(["guard", "--policy", policy], "not json");
     expect([broken.status, broken.stdout]).toEqual([0, ""]);
-    expect(broken.stderr).toMatch(/^tracegram guard: /);
+    expect(broken.stderr).toMatch(/^agentwatch guard: /);
   });
 
   it("finds the sessions of a folder by itself, from a subfolder too", () => {
@@ -126,7 +126,7 @@ describe("cli", () => {
       ]
         .map((line) => JSON.stringify(line))
         .join("\n");
-    expect(call(["stats"], undefined, home.replace("home", "")).stderr).toMatch(/^tracegram: no Claude Code or Codex sessions of this folder/);
+    expect(call(["stats"], undefined, home.replace("home", "")).stderr).toMatch(/^agentwatch: no Claude Code or Codex sessions of this folder/);
     const recorded = join(home, ".claude", "projects", project.replace(/[^A-Za-z0-9]/g, "-"));
     const codex = join(home, ".codex", "sessions", "2026");
     for (const path of [join(project, "deep"), recorded, codex]) mkdirSync(path, { recursive: true });
@@ -147,17 +147,17 @@ describe("cli", () => {
     expect(stats.stdout).toMatch(/^3 runs · \d+ steps/);
     expect(stats.stdout).toMatch(/tool\.Bash .* 1 +100\.0% +3\.0s/);
     const live = call([], undefined, project);
-    expect(live.stdout).toMatch(/^project · two · idle|^project · two · ● live/);
+    expect(live.stdout).toMatch(/^project · two · (idle|●)/);
     expect(live.stdout).toContain("human\n-> model -> tool.Bash!");
     expect(live.stdout).not.toContain("\u001b[");
     expect(call([], undefined, folder).stdout).toContain("project · two");
-    expect(call(["live", "nowhere"]).stderr).toBe("tracegram: no such session, file or folder: nowhere\n");
-    expect(call(["live", "a", "b"]).stderr).toBe("tracegram: live follows one file or folder\n");
+    expect(call(["live", "nowhere"]).stderr).toBe("agentwatch: no such session, file or folder: nowhere\n");
+    expect(call(["live", "a", "b"]).stderr).toBe("agentwatch: live follows one file or folder\n");
   });
 
   it("reports what is wrong and fails", () => {
     const unknown = call(["draw"]);
-    expect([unknown.status, unknown.stderr]).toEqual([1, 'tracegram: unknown command "draw", expected one of live, stats, find, check, guard\n']);
-    expect(call(["stats", "--trace", '{"actor":3}']).stderr).toBe("tracegram: trace.actor: expected a field name, found number\n");
+    expect([unknown.status, unknown.stderr]).toEqual([1, 'agentwatch: unknown command "draw", expected one of live, agents, stats, find, check, guard\n']);
+    expect(call(["stats", "--trace", '{"actor":3}']).stderr).toBe("agentwatch: trace.actor: expected a field name, found number\n");
   });
 });

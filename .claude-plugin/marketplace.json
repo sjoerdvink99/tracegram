@@ -1,10 +1,10 @@
 {
-  "name": "tracegram",
-  "description": "See what your agent does, live, in a grammar of agent processes.",
+  "name": "agentwatch",
+  "description": "See what your agents do, live in your terminal: what fails, what repeats and where they collide.",
   "owner": { "name": "Sjoerd Vink" },
   "plugins": [
     {
-      "name": "tracegram",
+      "name": "agentwatch",
       "source": "./plugin",
       "description": "Watch your session live as a trace in a grammar, beside the chat, and find patterns in it."
     }

@@ -1,4 +1,4 @@
-import { countRuns, found, matchLines } from "../text/findings";
+import { countLines, countRuns, found, matchLines } from "../text/findings";
 import { HELP } from "../text/help";
 import { plural, span } from "../text/line";
 import { print } from "./ansi";
@@ -16,7 +16,7 @@ export async function find({ sources: [query, ...sources], ...options }: Options
   if (options.json) console.log(JSON.stringify(matched, null, 2));
   else
     print([
-      ...matchLines(matched),
+      ...(options.count ? countLines : matchLines)(matched),
       [span(`${plural(matched.length, "match", "matches")} in ${countRuns(matched)} of ${plural(searched.length, "run")}`, "muted")],
     ]);
   return matched.length ? 0 : 1;
