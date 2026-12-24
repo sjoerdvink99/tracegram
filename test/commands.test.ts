@@ -40,14 +40,14 @@ writeFileSync(at("events.jsonl"), '{"run":"r","who":"tool","what":"grep"}\n');
 describe("commands", () => {
   it("prints the last run of a file once when there is no terminal", async () => {
     expect(await live(optionsOf(at("runs.jsonl")))).toBe(0);
-    expect(printed.slice(1)).toEqual(["2 steps", "┃▁", "", "human", "-> model"]);
+    expect(printed.slice(1)).toEqual(["2 steps", "", "      looked at 0                    changed 0                      ran 0", "❯ 1   answered"]);
     printed = [];
-    await live(optionsOf(at("events.jsonl"), "--trace", '{"run":"run","actor":"who","name":"what"}'));
+    await live(optionsOf(at("events.jsonl"), "--grammar", "--trace", '{"run":"run","actor":"who","name":"what"}'));
     expect(printed.at(-1)).toBe("tool.grep");
     mkdirSync(at("mixed"));
     writeFileSync(at("mixed/run.jsonl"), '{"id":"r","process":"tool.found"}\n');
     writeFileSync(at("mixed/started.jsonl"), "");
-    await live(optionsOf(at("mixed")));
+    await live(optionsOf(at("mixed"), "--grammar"));
     expect(printed.at(-1)).toBe("tool.found");
   });
 
@@ -64,7 +64,7 @@ describe("commands", () => {
     for (const name of ["one", "two"]) writeFileSync(join(project, `${name}.jsonl`), '{"id":"same","process":"model -> tool.Read"}\n');
     expect(await stats(optionsOf())).toBe(0);
     expect(printed[0]).toBe("2 runs · 4 steps");
-    await live(optionsOf());
+    await live(optionsOf("--grammar"));
     expect(printed.at(-1)).toBe("model -> tool.Read");
   });
 
@@ -97,7 +97,7 @@ describe("commands", () => {
     const project = join(home, "projects", "-elsewhere");
     mkdirSync(project, { recursive: true });
     writeFileSync(join(project, "1234abcd.jsonl"), '{"id":"s","process":"human -> tool.y!"}\n');
-    expect(await live(optionsOf("1234", "--policy", "tool!"))).toBe(0);
+    expect(await live(optionsOf("1234", "--grammar", "--policy", "tool!"))).toBe(0);
     expect(printed.at(-1)).toBe("human -> tool.y!");
   });
 

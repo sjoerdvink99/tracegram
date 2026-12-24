@@ -1,5 +1,4 @@
-import { span, type Line } from "./line";
-import { LEGEND } from "./strip";
+import { span, type Line, type Tone } from "./line";
 
 export const EXAMPLES: [query: string, meaning: string][] = [
   ["tool!", "a tool call that failed"],
@@ -30,10 +29,19 @@ const SYMBOLS = [
   ],
 ];
 
+const SIGNS: [sign: string, tone: Tone, meaning: string][] = [
+  ["❯ 2", "human", "second prompt"],
+  ["├─", "agent", "a sub-agent"],
+  ["✗2", "fail", "failed twice"],
+  ["✓", "good", "then worked"],
+  ["+3", "strong", "3 more"],
+];
+
 export const HELP: Line[] = [
-  LEGEND,
+  [span("A row is one round of work: looked, changed, ran", "strong")],
+  SIGNS.flatMap(([sign, tone, meaning]) => [span(sign, tone), span(` ${meaning}   `, "muted")]),
   [],
-  [span("Search with what you see", "strong")],
+  [span("Search with the grammar", "strong")],
   ...EXAMPLES.map(([query, meaning]): Line => [span(query.padEnd(WIDTH), "tool"), span(meaning, "muted")]),
   [],
   ...SYMBOLS.map((symbols) => symbols.flatMap(([symbol, meaning]) => [span(symbol, "strong"), span(` ${meaning}   `, "muted")])),

@@ -9,7 +9,7 @@ import { layout } from "../src/text/layout";
 import { clipped, duration, plain, plural, span, width } from "../src/text/line";
 import { PATTERNS, matches } from "../src/text/patterns";
 import { scene, type Subject } from "../src/text/scene";
-import { START, draw, following, scrolled, searched, toggled, transcript } from "../src/text/screen";
+import { type View, START, draw, following, scrolled, searched, switched, toggled, transcript } from "../src/text/screen";
 import { stats as table, summarized } from "../src/text/stats";
 import type { Corpus } from "../src/text/findings";
 import { together } from "../src/text/together";
@@ -118,13 +118,12 @@ describe("patterns", () => {
 describe("screen", () => {
   const long = alone(run(`human -> ${Array.from({ length: 30 }, (_, index) => `model -> tool.t${index}${index % 10 === 3 ? "!" : ""}`).join(" -> ")}`));
   const shown = { project: "app", name: "0123456789", modified: 0, position: 1, total: 2 };
-  const view = { ...START, subject: long, shown };
+  const view: View = { ...START, form: "grammar", subject: long, shown };
   const size = { columns: 40, rows: 12 };
 
   it("follows the tail until it is scrolled, and again at the end", () => {
     const tail = draw(view, size, 0);
-    const strip = `┃${"▅▁▅▅✗▁▅▅▅▁▅▅▅▁▅▅▅▁✗▅▅▅▁▅▅▅▁▅▅▅▁✗▅▅▁▅▅▅▅"}`;
-    expect(tail.above.map(plain)).toEqual(["app · 0123456789 · ● tool.t29 · 1 of 2", "61 steps · 3 failed · t0 1 · t1 1 · t2 1 · t3 1", strip, ""]);
+    expect(tail.above.map(plain)).toEqual(["app · 0123456789 · ● t29 · 1 of 2", "61 steps · 3 failed", ""]);
     expect(plain(tail.body.at(-1) ?? [])).toBe("-> model -> tool.t29");
     const up = scrolled(view, tail.top - 1, tail);
     expect(up.top).toBe(tail.top - 1);
@@ -177,9 +176,8 @@ describe("screen", () => {
     expect(draw(START, size, 0).body.map(plain)[0]).toBe("Waiting for an agent.");
     const timed = { ...view, subject: alone(run("human -> model -> tool.a!", [null, [0, 2], [2, 65]])) };
     expect(transcript(timed, 40, 0).map(plain)).toEqual([
-      "app · 0123456789 · ● tool.a! · 1 of 2",
-      "3 steps · 1 failed · 1m · a 1",
-      "┃▁✗",
+      "app · 0123456789 · ● a · 1 of 2",
+      "3 steps · 1m · 1 failed",
       "",
       "human",
       "-> model -> tool.a!                   1m",
@@ -188,10 +186,22 @@ describe("screen", () => {
     expect(transcript(patterned, 40, 0).map(plain).at(-1)).toBe("1 repeats what just failed ×1");
   });
 
+  it("switches between the graph and the grammar, and marks a search in both", () => {
+    const found = searched({ ...START, subject: long, shown }, "tool!");
+    const marked = (from: View) =>
+      draw(from, size, 0)
+        .body.flat()
+        .filter((each) => each.marked)
+        .map(({ text }) => text);
+    expect(marked(found)).toEqual(["t3", ", +29"]);
+    expect(marked(switched(found))).toEqual(["tool.t23!"]);
+    expect(switched(switched(view))).toEqual(view);
+  });
+
   it("keeps bars readable when one turn took all night", () => {
     const turns = Array.from({ length: 40 }, (_, index) => `model -> tool.t${index}`).join(" -> ");
     const time = Array.from({ length: 80 }, (_, index): [number, number] => [index * 10, index * 10 + (index === 41 ? 90_000 : 10)]);
-    const bars = scene(alone(run(turns, time)), 80, null).trace.map((line) => plain(line).replaceAll(/[^█]/g, "").length);
+    const bars = scene(alone(run(turns, time)), 80, null, "grammar").trace.map((line) => plain(line).replaceAll(/[^█]/g, "").length);
     expect(new Set(bars)).toEqual(new Set([8]));
   });
 
@@ -292,7 +302,7 @@ describe("what an agent is doing", () => {
     );
 
   it("says whose turn it is", () => {
-    expect(state("human -> model -> tool.Bash", 40)).toBe("p · n · ● tool.Bash 40s");
+    expect(state("human -> model -> tool.Bash", 40)).toBe("p · n · ● Bash 40s");
     expect(state("human -> model -> (tool.Bash || tool.Read)", 40)).toBe("p · n · ● working 40s");
     expect(state("human", 40)).toBe("p · n · ● thinking 40s");
     expect(state("human -> model", 40)).toBe("p · n · ● your turn 40s");

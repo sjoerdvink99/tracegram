@@ -15,36 +15,64 @@ To keep the command, run `npm install -g agentwatch` or `uv tool install agentwa
 
 It follows the newest session of the folder, or of the nearest folder above it that has one. Without any, it shows your newest session anywhere. A new session takes over within seconds of its start.
 
-The top line says what the agent is doing, or that it is your turn. Below it is the session as a strip, one cell for each step. A long session puts several steps in one cell and shows the most notable one.
+The top line says what the agent is doing, or that it is your turn. The line below it counts steps, time and failures. Under them is the session, one round of work a row:
 
-| Cell | Is |
+![A session, live](assets/live.svg)
+
+| Column | Holds |
 |---|---|
-| `┃` | you wrote something |
-| `█` | a sub-agent |
-| `▅` | a tool |
-| `▃` | code of the harness |
-| `▁` | the model |
-| `✗` | a step that failed |
+| looked at | files it read, searches, and commands that only read, such as `git status` |
+| changed | files it wrote |
+| ran | every other command and tool |
+| time | how long the row took; the longest rows fill the bar |
 
-Under the strip, each line is one turn, with a bar for the time it took. The longest turns fill the bar. Turns that repeat fold into one, as in `(model -> tool.Read){6}`. The lines together are one valid expression in the [grammar](grammar.md), so you can copy a part of a run and search for it. A search marks what it finds in the lines and on the strip.
+A row starts at each prompt, and at a change that follows a run. So each try and its test are a row of their own. The heading counts the steps in each column.
+
+| Written | Means |
+|---|---|
+| `❯ 2` | your second prompt |
+| `cart.ts 3` | three steps on this file |
+| `npm test ✗` | it failed, and `✗2` failed twice |
+| `npm test ✓` | it worked after it had failed |
+| `+4` | four more names that do not fit |
+| `answered` | the model answered without a tool |
+
+What failed comes first, then files, then what happened most. A prompt without an answer has an empty row. To-do lists and other bookkeeping of the agent are left out, unless they fail.
+
+A sub-agent branches off with rows of its own. Agents joined by one line worked at the same time. This example is staged:
+
+```text
+                looked at 3       changed 1         ran 3
+❯ 1             cart.ts
+├┬ Explore      Grep 2
+│╰ test                                             npm test ✗2 ✓
+│                                 cart.ts
+```
+
+`g` writes the same session in the [grammar](grammar.md), one turn a line. Turns that repeat fold into one, as in `(model -> tool.Read){6}`. The lines together are one valid expression, so you can copy a part of a run and search for it. A search marks what it finds in both, and the graph names it first in its row.
+
+![A session in the grammar](assets/grammar.svg)
+
+The kind of work is read from the name of the tool or command, with the words in [`grammar/work.json`](../grammar/work.json).
 
 | Key | Does |
 |---|---|
 | `↑` `↓` `PgUp` `PgDn` `Home` `End` | scroll; at the end, the view follows the session again |
 | `←` `→` | an older or a newer session |
+| `g` | switch between the graph and the grammar |
 | `/` | search with a query such as `tool! -> model -> tool`, or a policy such as `no tool.Write after tool.WebFetch` |
 | `a` | all your agents |
-| `?` | what the strip shows, and examples of queries |
+| `?` | what the signs mean, and examples of queries |
 | `1` to `9` | show a pattern that was found |
 | `n` | the next match |
 | `Esc` | clear the search |
 | `q` | quit |
 
-`agentwatch live 7f3c2a10` opens one session by the start of its id. `agentwatch live logs/` follows the newest file of any folder of traces, in any [format it reads](data.md), and `--trace` [maps](data.md#your-own-records) other records. When the output is not a terminal, the session is printed once, as in `agentwatch | less`.
+`agentwatch live 7f3c2a10` opens one session by the start of its id. `agentwatch live logs/` follows the newest file of any folder of traces, in any [format it reads](data.md), and `--trace` [maps](data.md#your-own-records) other records. When the output is not a terminal, the session is printed once, as in `agentwatch | less`. `--grammar` starts in the grammar.
 
 ## All your agents
 
-`agentwatch agents`, or `a` in the live view, lists the 20 sessions that were active last on your machine, from every project. Each row says what the agent does now, how long it has been quiet, its strip, its steps and its failures. Choose one with `↑` `↓` and open it with `Enter`. Collisions between agents are listed below the rows.
+`agentwatch agents`, or `a` in the live view, lists the 20 sessions that were active last on your machine, from every project. Each row says what the agent does now, how long it has been quiet, what it changed and ran for your latest prompt, and its counts of steps and failures. Choose one with `↑` `↓` and open it with `Enter`. Collisions between agents are listed below the rows.
 
 ## In Claude Code
 
@@ -52,7 +80,7 @@ Under the strip, each line is one turn, with a bar for the time it took. The lon
 /plugin install agentwatch --marketplace sjoerdvink99/agentwatch
 ```
 
-`/agentwatch` opens the session you are in as a pane beside the chat. It updates while Claude works. `/agentwatch tool!` opens it with a search. The pane has the same patterns and search field as the terminal.
+`/agentwatch` opens the session you are in as a pane beside the chat. It updates while Claude works. `/agentwatch tool!` opens it with a search. The pane has the same graph, grammar, patterns and search as the terminal.
 
 The plugin also has a skill, `/agentwatch:analyze`, with which Claude answers questions about your runs.
 

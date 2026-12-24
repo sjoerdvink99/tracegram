@@ -142,7 +142,7 @@ describe("the pane", () => {
     expect(words(await render())).toContain("Waiting for an agent.");
     expect(words(await settled())).toContain("app · s · ● thinking");
     save("/p/s.jsonl", message("user", "go") + called("t1", "Read"));
-    expect(words(await settled())).toContain("-> model -> tool.Read");
+    expect(words(await settled())).toMatch(/❯ 1 +Read/);
     expect(ticks).toHaveLength(1);
   });
 
@@ -153,7 +153,10 @@ describe("the pane", () => {
     await render();
     const searched = await settled();
     expect(words(searched)).toContain("tool!  2 found");
-    const [button] = of(searched, "Button");
+    const [button, form] = of(searched, "Button");
+    expect(words(form)).toBe("show the grammar");
+    (form.props.onPress as () => void)();
+    expect(words(await render())).toContain('tool.Bash@"npm test"!');
     expect(words(button)).toBe("repeats what just failed ×1");
     (button.props.onPress as () => void)();
     expect(words(of(await render(), "Button")[0])).toBe("repeats what just failed ×1 (shown)");
@@ -168,7 +171,9 @@ describe("the pane", () => {
     expect(await raise("ui.scroll", { by: -1 })).toEqual({});
     save("/p/s.jsonl", Array.from({ length: 30 }, (_, index) => called(`t${index}`, `T${index}`) + returned(`t${index}`)).join(""));
     await render();
-    expect(words(await settled())).toContain("-> tool.T29");
+    await settled();
+    (of(await render(), "Button")[0].props.onPress as () => void)();
+    expect(words(await render())).toContain("-> tool.T29");
     await raise("ui.scroll", { by: -50 });
     expect(words(await render())).not.toContain("-> tool.T29");
     expect(await raise("ui.close", { id: "agentwatch" })).toEqual({ id: "agentwatch" });

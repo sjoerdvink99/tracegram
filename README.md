@@ -14,11 +14,11 @@ npx agentwatch
 
 With Python, run `uvx agentwatch`. There is nothing to set up, and your sessions stay on your machine. This is a real [public session](docs/assets/NOTICE.txt):
 
-<p align="center"><img src="docs/assets/live.svg" width="760" alt="A session in agentwatch. A strip shows every step, and below it each turn is a line such as model -> tool.PowerShell@dir! with a bar for how long it took."></p>
+<p align="center"><img src="docs/assets/live.svg" width="760" alt="A session as a table. Each row is one round of work, with the files the agent looked at, the files it changed, the commands it ran, what failed, and the time it took."></p>
 
-The strip is the whole session, one cell for each step. Below it, every line is one turn, with a bar for the time it took. `@` names the file or command, and `!` means it failed. Here the agent tried five ways to list a folder before one worked.
+Each row is one round of work. Read it as a sentence: the agent looked at these files, changed those and ran this. `bun run build ✗3` failed three times, and `bun run build ✓` worked after that. `index.ts 2` is two steps on that file, and `+4` stands for four more names. Sub-agents branch off as in a git graph.
 
-What you see is an expression in a small grammar, and you search with the same grammar. Press `/` and type `tool! -> model -> tool`.
+Under the view is a small grammar. Press `g` to read the session in it, or `/` to search with it, as in `tool! -> model -> tool`.
 
 ## What you can do
 
@@ -33,6 +33,12 @@ What you see is an expression in a small grammar, and you search with the same g
 | be asked before two agents edit one file | `agentwatch guard --install` |
 
 It also reads OpenTelemetry, LangSmith, Langfuse, Inspect AI and [other traces](docs/data.md).
+
+## All your agents at once
+
+`agentwatch agents` shows what every agent does now, and what it changed and ran for your latest prompt. These are real sessions, staged as if they ran together:
+
+<p align="center"><img src="docs/assets/agents.svg" width="760" alt="Six agents on one screen, each with what it does now, what it changed and ran for the latest prompt, and its counts of steps and failures."></p>
 
 ## What fails, and what recovers
 
@@ -58,7 +64,7 @@ The rule behind it is `no tool.Edit@$f with tool.Edit@$f`. With `agentwatch guar
 
 ## The grammar
 
-One syntax writes four things:
+Every session is an expression, and the view is a summary of it. One syntax writes four things:
 
 ```text
 trace    human -> model -> tool.Read@"app.ts" -> model -> tool.Edit@"app.ts"!      what one run did

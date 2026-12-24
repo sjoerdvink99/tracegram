@@ -1,13 +1,13 @@
 import { duration, short, span, type Line, type Span } from "./line";
-import { scene, type Scene, type Subject } from "./scene";
+import { scene, type Form, type Scene, type Subject } from "./scene";
 
 export type Shown = { project: string; name: string; modified: number; position: number; total: number };
 type Top = number | "tail" | "match";
-export type View = { shown: Shown | null; subject: Subject | null; query: string | null; top: Top };
+export type View = { shown: Shown | null; subject: Subject | null; query: string | null; form: Form; top: Top };
 export type Size = { columns: number; rows: number };
 export type Drawn = { above: Line[]; body: Line[]; patterns: Line[]; search: Line[]; scene: Scene | null; top: number; room: number; end: number };
 
-export const START: View = { shown: null, subject: null, query: null, top: "tail" };
+export const START: View = { shown: null, subject: null, query: null, form: "graph", top: "tail" };
 
 const LIVE = 5_000;
 const AWAY = 600_000;
@@ -53,9 +53,9 @@ function topOf(top: Top, marked: number[], room: number, end: number): number {
   return top === "match" && marked.length ? centered(marked[marked.length - 1], room, end) : end;
 }
 
-export function draw({ shown, subject, query, top: wanted }: View, { columns, rows }: Size, now: number): Drawn {
-  const found = subject ? scene(subject, columns, query) : null;
-  const above = shown && found ? [header(shown, found.doing, now), found.summary, found.strip, []] : [];
+export function draw({ shown, subject, query, form, top: wanted }: View, { columns, rows }: Size, now: number): Drawn {
+  const found = subject ? scene(subject, columns, query, form) : null;
+  const above = shown && found ? [header(shown, found.doing, now), found.summary, [], ...(found.heading ? [found.heading] : [])] : [];
   const patterns = found ? patternLines(found, query) : [];
   const search = found ? searchLine(found) : [];
   const room = Math.max(1, rows - above.length - patterns.length - search.length);
@@ -68,6 +68,10 @@ export function draw({ shown, subject, query, top: wanted }: View, { columns, ro
 export const scrolled = (view: View, line: number, { end }: Drawn): View => ({ ...view, top: line >= end ? "tail" : Math.max(0, line) });
 
 export const searched = (view: View, query: string | null): View => ({ ...view, query, top: query ? "match" : "tail" });
+
+export const other = ({ form }: View): Form => (form === "graph" ? "grammar" : "graph");
+
+export const switched = (view: View): View => ({ ...view, form: other(view), top: view.query ? "match" : "tail" });
 
 export function toggled(view: View, index: number, { scene: found }: Drawn): View {
   const pattern = found?.patterns[index];

@@ -11,20 +11,11 @@ import { install } from "../src/cli/install";
 import { frame, press, type Terminal } from "../src/cli/keys";
 import { agents, watch } from "../src/cli/live";
 import { trace } from "../src/grammar/trace";
-import { steps } from "../src/grammar/ast";
 import { commandOf } from "../src/standards/commands";
 import { agents as table, type Agent } from "../src/text/agents";
 import { bar, height, plain, width } from "../src/text/line";
 import { failures } from "../src/text/patterns";
 import { START } from "../src/text/screen";
-import { strip } from "../src/text/strip";
-
-const cells = (process: string, columns: number, hits?: Set<number>) =>
-  strip(
-    steps(trace(process)).map(([step]) => step),
-    columns,
-    hits,
-  );
 
 const agent = (name: string, process: string, modified: number, others: string[] = []): Agent & { path: string } => ({
   path: `/${name}`,
@@ -62,20 +53,6 @@ describe("what is drawn", () => {
     expect([bar(1, 4), bar(0.5, 4), bar(0.001, 4), bar(0, 4)]).toEqual(["████", "██  ", "▏   ", "    "]);
     expect([height(1), height(0.5), height(0.001), height(0)]).toEqual(["█", "▄", "▁", " "]);
   });
-
-  it("the strip gives each step a cell, or each cell its most notable step", () => {
-    expect(plain(cells("human -> model -> tool.a -> code -> agent{ model } -> tool.b!", 20))).toBe("┃▁▅▃█▁✗");
-    expect(plain(cells("model -> tool -> model -> tool! -> human -> model", 3))).toBe("▅✗┃");
-    expect(plain(cells(Array.from({ length: 500 }, () => "model").join(" -> "), 40))).toHaveLength(40);
-  });
-
-  it("the strip marks what a search found", () => {
-    expect(cells("tool.a -> tool.b -> tool.c", 10, new Set([1])).map(({ text, marked }) => [text, Boolean(marked)])).toEqual([
-      ["▅", false],
-      ["▅", true],
-      ["▅", false],
-    ]);
-  });
 });
 
 describe("recovery", () => {
@@ -98,8 +75,8 @@ describe("the agents screen", () => {
   it("shows each agent on a line, within the width", () => {
     const lines = table(found, 100, now, 1);
     expect(lines.map(plain)).toEqual(expect.arrayContaining(["1 agent active · 1 idle"]));
-    expect(plain(lines[3])).toMatch(/^ {2}app +aaaaaaaa +● tool\.Edit@"a\.ts" +▁▅ +2 *$/);
-    expect(plain(lines[4])).toMatch(/^› app +bbbbbbbb +idle 3h +┃▁✗ +3 +1$/);
+    expect(plain(lines[3])).toMatch(/^ {2}app +aaaaaaaa +● Edit a\.ts +a\.ts +2 *$/);
+    expect(plain(lines[4])).toMatch(/^› app +bbbbbbbb +idle 3h +b ✗ +3 +1$/);
     expect(lines.slice(2, 5).every((line) => width(line) <= 100)).toBe(true);
     expect(table(found, 80, now, 1).every((line) => width(line) <= 80)).toBe(true);
     expect(plain(table([], 100, now)[0])).toBe("No agents yet.");
@@ -179,7 +156,7 @@ describe("in a home of its own", () => {
     await shows("two");
     input.write("\u001b[B");
     input.write("\r");
-    await shows("tool.first");
+    await shows("first");
     input.write("a");
     await shows("2 idle");
     input.write("q");

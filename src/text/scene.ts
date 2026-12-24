@@ -1,33 +1,33 @@
 import { remember } from "../collections";
-import { children, steps, type Node } from "../grammar/ast";
-import { label } from "../grammar/print";
+import { children, stepCount, steps, type Node } from "../grammar/ast";
 import { trace } from "../grammar/trace";
 import type { Interval, TracedRun } from "../standards/runs";
 import { timedSequence } from "../standards/timed";
-import { layout, shortened } from "./layout";
-import { bar, clipped, duration, plural, span, timeOf, width, type Line, type Span } from "./line";
+import { graph } from "./graph";
+import { layout } from "./layout";
+import { bar, clipped, duration, joined, plural, span, timeOf, width, type Line, type Span } from "./line";
 import { PATTERNS, failures, matches, type Pattern } from "./patterns";
-import { strip } from "./strip";
 import { together } from "./together";
+import { spoken } from "./work";
 
 export type Subject = { run: TracedRun; others: TracedRun[] };
 type Found = Pattern & { count: number };
+export type Form = "graph" | "grammar";
 export type Search = { text: string; count: number; error: string | null };
-export type Scene = { summary: Line; strip: Line; doing: string | null; trace: Line[]; patterns: Found[]; search: Search | null; marked: number[] };
+export type Scene = { summary: Line; heading: Line | null; doing: string | null; trace: Line[]; patterns: Found[]; search: Search | null; marked: number[] };
 
 const CLOCK = 6;
 const BAR = 8;
-const WIDE = 56;
+const WIDE = 72;
 const USUAL = 0.95;
-const TOP = 4;
 
 const SCENES = new WeakMap<Subject, Map<string, Scene>>();
 
-export const scene = (subject: Subject, columns: number, query: string | null): Scene =>
+export const scene = (subject: Subject, columns: number, query: string | null, form: Form = "graph"): Scene =>
   remember(
     remember(SCENES, subject, () => new Map()),
-    `${columns} ${query ?? ""}`,
-    () => composed(subject, columns, query),
+    `${form} ${columns} ${query ?? ""}`,
+    () => composed(subject, columns, query, form),
   );
 
 export const NEARBY = 3_600_000;
@@ -37,7 +37,7 @@ export const subjectOf = (earlier: Subject | null, run: TracedRun, others: Trace
 
 type Drawn = { process: Node; time: Interval[] };
 
-function composed({ run, others }: Subject, columns: number, query: string | null): Scene {
+function composed({ run, others }: Subject, columns: number, query: string | null, form: Form): Scene {
   const process = trace(run.process);
   const meetings = together([run, ...others])
     .filter(({ runs }) => runs.includes(run.id))
@@ -50,16 +50,13 @@ function composed({ run, others }: Subject, columns: number, query: string | nul
   const timed = time.some(Boolean);
   const bars = timed && !shared && columns >= WIDE ? BAR : 0;
   const room = Math.max(1, timed ? columns - CLOCK - bars - 1 : columns);
-  const lines = layout(drawn, room, !shared).map((line) => clipped(line, room).map((each) => marked(each, hits)));
+  const written = form === "graph" && !shared ? graph(drawn, room, hits) : { heading: null, rows: layout(drawn, room, !shared) };
+  const lines = written.rows.map((line) => clipped(line, room).map((each) => marked(each, hits)));
   return {
     summary: summary(process, run.time),
-    strip: strip(
-      steps(drawn).map(([step]) => step),
-      columns,
-      hits,
-    ),
+    heading: written.heading && timed ? right(written.heading, "time", columns) : written.heading,
     doing: doing(process),
-    trace: timed ? (shared ? started : clocked)(lines, time, columns, bars) : lines,
+    trace: (timed ? (shared ? started : clocked)(lines, time, columns, bars) : lines).map(joined),
     patterns: PATTERNS.flatMap((pattern) => {
       const count = pattern.together ? meetingsOf(pattern).length : matches(process, pattern.policy, { partial: true }).length;
       return count ? [{ ...pattern, count }] : [];
@@ -78,7 +75,7 @@ function doing(process: Node): string | null {
   const last = process.t === "seq" ? process.items[process.items.length - 1] : process;
   if (last?.t !== "step") return children(process).length ? "working" : null;
   if (last.actor === "model") return null;
-  return last.actor === "human" ? "thinking" : label(shortened({ ...last, sig: null }));
+  return last.actor === "human" ? "thinking" : spoken(last);
 }
 
 function searched(process: Node, text: string): Search & { steps: number[] } {
@@ -123,18 +120,13 @@ function started(lines: Line[], time: Interval[], columns: number): Line[] {
 }
 
 function summary(process: Node, time: Interval[]): Line {
-  const all = steps(process).map(([step]) => step);
-  const failed = all.filter((step) => step.failed).length;
+  const failed = steps(process).filter(([step]) => step.failed).length;
   const recovered = failures(process).filter(({ isRecovered }) => isRecovered).length;
   const taken = elapsed(time);
-  const names = new Map<string, number>();
-  for (const { actor, name } of all) if (actor === "tool" && name) names.set(name, (names.get(name) ?? 0) + 1);
-  const top = [...names].sort(([, a], [, b]) => b - a).slice(0, TOP);
   return [
-    span(plural(all.length, "step")),
-    ...(failed ? [span(" · ", "muted"), span(`${failed} failed`, "fail")] : []),
-    ...(recovered ? [span(` · ${recovered} recovered`, "good")] : []),
+    span(plural(stepCount(process), "step"), "muted"),
     ...(taken === null ? [] : [span(` · ${duration(taken)}`, "muted")]),
-    ...top.map(([name, count]) => span(` · ${name} ${count}`, "muted")),
+    ...(failed ? [span(" · ", "muted"), span(`${failed} failed`, "fail")] : []),
+    ...(recovered ? [span(" · ", "muted"), span(`${recovered} recovered`, "good")] : []),
   ];
 }

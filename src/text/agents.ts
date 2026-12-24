@@ -1,9 +1,9 @@
 import { steps } from "../grammar/ast";
 import { trace } from "../grammar/trace";
-import { padded, plural, short, span, type Line } from "./line";
+import { padded, plural, short, span, width, type Line } from "./line";
+import { latest } from "./names";
 import { scene, type Subject } from "./scene";
 import { isIdle, state, type Shown } from "./screen";
-import { strip } from "./strip";
 
 export type Agent = { shown: Shown; subject: Subject };
 
@@ -27,25 +27,25 @@ export function agents(found: Agent[], columns: number, now: number, selected: n
 
 const heading = (room: number): Line => [
   span(
-    `${" ".repeat(MARGIN)}${"project".padEnd(PROJECT)}${"session".padEnd(SESSION)}${"now".padEnd(STATE)}${"run".padEnd(room + MARGIN)}${"steps".padStart(COUNT)}${"failed".padStart(FAILED)}`,
+    `${" ".repeat(MARGIN)}${"project".padEnd(PROJECT)}${"session".padEnd(SESSION)}${"now".padEnd(STATE)}${"latest prompt".padEnd(room + MARGIN)}${"steps".padStart(COUNT)}${"failed".padStart(FAILED)}`,
     "muted",
   ),
 ];
 
 function row({ shown, subject }: Agent, room: number, now: number, isSelected: boolean): Line {
-  const all = steps(trace(subject.run.process)).map(([step]) => step);
-  const failed = all.filter((step) => step.failed).length;
-  const drawn = strip(all, room);
+  const process = trace(subject.run.process);
+  const all = steps(process);
+  const failed = all.filter(([step]) => step.failed).length;
+  const done = latest(process, room);
   const doing = state(shown, scene(subject, room, null).doing, now);
-  const cells = drawn.reduce((total, { text }) => total + text.length, 0);
   return [
     span(isSelected ? "›" : " ", "strong"),
     span(" "),
     { ...span(padded(shown.project, PROJECT - 1), "strong"), ...(isSelected ? { marked: true } : {}) },
     span(` ${padded(short(shown.name), SESSION - 1)} `, "muted"),
     { ...doing, text: `${padded(doing.text, STATE - 1)} ` },
-    ...drawn,
-    span(" ".repeat(room + MARGIN - cells)),
+    ...done,
+    span(" ".repeat(room + MARGIN - width(done))),
     span(all.length.toLocaleString("en-US").padStart(COUNT)),
     span((failed ? String(failed) : "").padStart(FAILED), "fail"),
   ];

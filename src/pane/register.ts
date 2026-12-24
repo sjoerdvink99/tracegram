@@ -1,12 +1,12 @@
 import type { Element, Engine, On, PaneEvent, Timer } from "claude-code";
-import { START, draw, scrolled, searched, toggled, type Drawn, type View } from "../text/screen";
+import { START, draw, other, scrolled, searched, switched, toggled, type Drawn, type View } from "../text/screen";
 import type { Line, Span, Tone } from "../text/line";
 import { follow, type Files, type Followed } from "./transcript";
 
 const PANE = "agentwatch";
 const SEAT = { columns: 64, rows: 24 };
 const REFRESH = 1_000;
-const FIELD = 1;
+const CONTROLS = 2;
 
 const STYLES: Record<Tone, Record<string, unknown>> = {
   plain: {},
@@ -16,6 +16,9 @@ const STYLES: Record<Tone, Record<string, unknown>> = {
   good: { color: "success" },
   model: { color: "magenta" },
   tool: { color: "cyan" },
+  look: { color: "cyan" },
+  change: { color: "magenta" },
+  run: { color: "blue" },
   agent: { color: "yellow" },
   human: { color: "blue" },
   code: {},
@@ -88,6 +91,7 @@ function pane($: Engine, event: PaneEvent, drawn: Drawn): Element {
       ),
     ),
     drawn.search.map(row),
+    h(Button, { key: "form", hotkey: "g", plain: true, onPress: () => change($, switched(state.view)) }, `show the ${other(state.view)}`),
     h(Input, {
       key: "query",
       label: "find ",
@@ -102,7 +106,7 @@ export function register(on: On): void {
   on("session.start", async ($, event, next) => {
     await $.command.register({
       name: "agentwatch",
-      description: "Watch this session as a trace in a pane, or find a pattern in it",
+      description: "See what this session looked at, changed and ran, or find a pattern in it",
       argumentHint: "[pattern]",
       immediate: true,
     });
@@ -130,7 +134,7 @@ export function register(on: On): void {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, event) => {
     start($);
     const { bodyColumns: columns, scroll } = event.props;
-    state.drawn = draw(state.view, { columns, rows: scroll.bodyRows - FIELD }, await $.clock.now());
+    state.drawn = draw(state.view, { columns, rows: scroll.bodyRows - CONTROLS }, await $.clock.now());
     return pane($, event, state.drawn);
   });
 }

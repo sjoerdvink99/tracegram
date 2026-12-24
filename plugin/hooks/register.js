@@ -1,6 +1,15 @@
 // src/text/line.ts
 var span = (text2, tone = "plain") => ({ text: text2, tone });
 var width = (line) => line.reduce((total, { text: text2 }) => total + text2.length, 0);
+function joined(line) {
+  const found = [];
+  for (const { text: text2, tone, marked: marked2 } of line) {
+    const last = found.at(-1);
+    if (last?.tone === tone && Boolean(last.marked) === Boolean(marked2)) last.text += text2;
+    else found.push({ text: text2, tone, ...marked2 ? { marked: marked2 } : {} });
+  }
+  return found;
+}
 function clipped(line, columns) {
   let room = columns;
   return line.flatMap((each) => {
@@ -105,52 +114,6 @@ function steps(node, depth = 0, found = []) {
   if (node.t === "step") found.push([node, depth]);
   for (const child of children(node)) steps(child, node.t === "step" ? depth + 1 : depth, found);
   return found;
-}
-
-// src/grammar/print.ts
-var IDENTIFIER = /^\$?[A-Za-z_][A-Za-z0-9_]*$/;
-var rep = ({ role, medium, many }) => `${role}${medium ? `:${medium}` : ""}${many ? "[]" : ""}`;
-function signature({ inputs, outputs }) {
-  const parts = [inputs.map(rep).join(", "), outputs.length ? `=> ${outputs.map(rep).join(", ")}` : ""];
-  return `(${parts.filter(Boolean).join(" ")})`;
-}
-var key = (value) => IDENTIFIER.test(value) ? value : JSON.stringify(value);
-var head = (node) => `${node.negated ? "~" : ""}${node.actor}${node.name ? `.${key(node.name)}` : ""}${node.resource ? `@${key(node.resource)}` : ""}${node.sig ? signature(node.sig) : ""}`;
-var outcome = ({ failed, passed }) => failed ? "!" : passed ? "~!" : "";
-var label = (node) => head(node) + outcome(node);
-function bound({ lo, hi, parallel: parallel2 }) {
-  if (parallel2) {
-    if (lo === 0 && hi === null) return "[]";
-    return lo === hi ? `[${lo}]` : `[${lo},${hi ?? ""}]`;
-  }
-  if (lo === 0 && hi === null) return "*";
-  if (lo === 1 && hi === null) return "+";
-  if (lo === 0 && hi === 1) return "?";
-  return lo === hi ? `{${lo}}` : `{${lo},${hi ?? ""}}`;
-}
-var OPERATORS = { seq: " -> ", par: " || ", alt: " | " };
-function print(node) {
-  switch (node.t) {
-    case "step":
-      return node.body ? `${head(node)}{ ${print(node.body)} }${outcome(node)}` : label(node);
-    case "repeat":
-      return (node.node.t === "gap" ? "(...)" : wrapped(node.node)) + bound(node);
-    case "gap":
-      return "...";
-    default:
-      return node.items.map(wrapped).join(OPERATORS[node.t]);
-  }
-}
-var wrapped = (node) => node.t === "seq" || node.t === "par" || node.t === "alt" ? `(${print(node)})` : print(node);
-function printClause(clause) {
-  switch (clause.t) {
-    case "design":
-      return print(clause.process);
-    case "absent":
-      return `no ${print(clause.pattern)}`;
-    case "rule":
-      return `${clause.every ? "every" : "no"} ${print(clause.left)} ${clause.order} ${print(clause.right)}`;
-  }
 }
 
 // src/grammar/parse.ts
@@ -395,6 +358,52 @@ var Parser = class {
   }
 };
 
+// src/grammar/print.ts
+var IDENTIFIER = /^\$?[A-Za-z_][A-Za-z0-9_]*$/;
+var rep = ({ role, medium, many }) => `${role}${medium ? `:${medium}` : ""}${many ? "[]" : ""}`;
+function signature({ inputs, outputs }) {
+  const parts = [inputs.map(rep).join(", "), outputs.length ? `=> ${outputs.map(rep).join(", ")}` : ""];
+  return `(${parts.filter(Boolean).join(" ")})`;
+}
+var key = (value) => IDENTIFIER.test(value) ? value : JSON.stringify(value);
+var head = (node) => `${node.negated ? "~" : ""}${node.actor}${node.name ? `.${key(node.name)}` : ""}${node.resource ? `@${key(node.resource)}` : ""}${node.sig ? signature(node.sig) : ""}`;
+var outcome = ({ failed, passed }) => failed ? "!" : passed ? "~!" : "";
+var label = (node) => head(node) + outcome(node);
+function bound({ lo, hi, parallel: parallel2 }) {
+  if (parallel2) {
+    if (lo === 0 && hi === null) return "[]";
+    return lo === hi ? `[${lo}]` : `[${lo},${hi ?? ""}]`;
+  }
+  if (lo === 0 && hi === null) return "*";
+  if (lo === 1 && hi === null) return "+";
+  if (lo === 0 && hi === 1) return "?";
+  return lo === hi ? `{${lo}}` : `{${lo},${hi ?? ""}}`;
+}
+var OPERATORS = { seq: " -> ", par: " || ", alt: " | " };
+function print(node) {
+  switch (node.t) {
+    case "step":
+      return node.body ? `${head(node)}{ ${print(node.body)} }${outcome(node)}` : label(node);
+    case "repeat":
+      return (node.node.t === "gap" ? "(...)" : wrapped(node.node)) + bound(node);
+    case "gap":
+      return "...";
+    default:
+      return node.items.map(wrapped).join(OPERATORS[node.t]);
+  }
+}
+var wrapped = (node) => node.t === "seq" || node.t === "par" || node.t === "alt" ? `(${print(node)})` : print(node);
+function printClause(clause) {
+  switch (clause.t) {
+    case "design":
+      return print(clause.process);
+    case "absent":
+      return `no ${print(clause.pattern)}`;
+    case "rule":
+      return `${clause.every ? "every" : "no"} ${print(clause.left)} ${clause.order} ${print(clause.right)}`;
+  }
+}
+
 // src/grammar/trace.ts
 var TraceError = class extends Error {
   name = "TraceError";
@@ -475,727 +484,7 @@ function timedParallel(parts) {
   const branches = parts.flatMap((part) => part.node.t === "par" ? part.branches : [part]).filter((part) => part.node !== EMPTY && !(part.node.t === "seq" && !part.node.items.length)).sort(byText);
   if (!branches.length) return NONE;
   if (branches.length === 1) return branches[0];
-  return { node: parallel(branches.map((branch) => branch.node)), time: branches.flatMap((branch) => branch.time), branches };
-}
-
-// src/text/layout.ts
-var INDENT = 2;
-var HANG = 3;
-var OPENS_TURN = /* @__PURE__ */ new Set(["model", "human"]);
-function layout(run2, columns = Infinity, isFolding = true) {
-  const lines = [[]];
-  const open = (indent) => void lines.push(indent ? [span(" ".repeat(indent))] : []);
-  const put = (indent, text2, tone = "muted", steps2) => {
-    const line = lines[lines.length - 1];
-    if (width(line) > indent + HANG && width(line) + text2.trimEnd().length > columns) open(indent + HANG);
-    lines[lines.length - 1].push({ text: text2, tone, ...steps2 ? { steps: steps2 } : {} });
-  };
-  const folded = (units, at) => grouped(units, at, isFolding);
-  const process = (node, at, indent) => {
-    if (node.t === "par") return parallel2(folded(node.items.map(alone), at), indent);
-    folded(turns(node.t === "seq" ? node.items : [node]), at).forEach((turn, index) => {
-      if (index) {
-        open(indent);
-        put(indent, "-> ");
-      }
-      repeated(turn, "{}", indent);
-    });
-  };
-  const parallel2 = (branches, indent) => branches.forEach((branch, index) => {
-    if (index) put(indent, " || ");
-    repeated(branch, "[]", indent);
-  });
-  const repeated = ({ items, count, at }, [before, after2], indent) => {
-    const isGrouped = count > 1 && (items.length > 1 || items[0].t === "par" && folded(items[0].items.map(alone), at).length === 1);
-    if (isGrouped) put(indent, "(");
-    chain(items, at, indent);
-    if (isGrouped) put(indent, ")");
-    if (count > 1) put(indent, `${before}${count}${after2}`);
-  };
-  const chain = (items, at, indent) => placed(items, 0).forEach(([item, offset2], index) => {
-    if (index) put(indent, " -> ");
-    term(item, shifted(at, offset2), indent);
-  });
-  const term = (node, at, indent) => {
-    if (node.t === "step") return step2(node, at, indent);
-    if (node.t !== "par" && node.t !== "seq") return put(indent, print(node));
-    const branches = node.t === "par" ? folded(node.items.map(alone), at) : [];
-    const isGrouped = branches.length !== 1;
-    if (isGrouped) put(indent, "(");
-    if (node.t === "seq") chain(node.items, at, indent);
-    parallel2(branches, indent);
-    if (isGrouped) put(indent, ")");
-  };
-  const step2 = (node, at, indent) => {
-    const tone = node.failed ? "fail" : node.actor;
-    const shown2 = label(node).length > columns - indent - HANG ? shortened(node) : node;
-    if (!node.body) return put(indent, label(shown2), tone, at);
-    put(indent, `${label({ ...shown2, failed: false })}{`, tone, at);
-    open(indent + INDENT);
-    process(node.body, shifted(at, 1), indent + INDENT);
-    open(indent);
-    put(indent, node.failed ? "}!" : "}", tone);
-  };
-  process(run2, [0], 0);
-  return lines;
-}
-var alone = (node) => [node];
-var shortened = (node) => ({ ...node, resource: node.resource && node.resource.replace(/^.*\/(?=[^/])/, "\u2026/") });
-var shifted = (at, by) => at.map((position) => position + by);
-var opensTurn = (item) => item.t === "step" && OPENS_TURN.has(item.actor);
-function turns(items) {
-  if (items.every((item) => item.t === "step" && !OPENS_TURN.has(item.actor))) return items.map(alone);
-  const found = [];
-  for (const item of items) {
-    if (!found.length || opensTurn(item)) found.push([item]);
-    else found[found.length - 1].push(item);
-  }
-  return found;
-}
-function grouped(units, at, isFolding) {
-  const found = [];
-  let offset2 = 0;
-  for (const items of units) {
-    const key2 = items.map(print).join(" -> ");
-    const last = found[found.length - 1];
-    if (isFolding && last?.key === key2) {
-      last.count += 1;
-      last.at.push(...shifted(at, offset2));
-    } else found.push({ key: key2, items, count: 1, at: shifted(at, offset2) });
-    offset2 += items.reduce((total, item) => total + stepCount(item), 0);
-  }
-  return found;
-}
-
-// grammar/patterns.json
-var patterns_default = {
-  recovery: "every tool.$x@$f! before tool.$x@$f~! & every tool.$x! before tool.$x~!",
-  problems: [
-    {
-      name: "two agents change one file at once",
-      policy: "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
-      together: true,
-      advice: "Give each agent its own files or its own git worktree, or let agentwatch guard ask before the second edit."
-    },
-    {
-      name: "repeats what just failed",
-      policy: "no tool.$x@$f! -> model -> tool.$x@$f!",
-      together: false,
-      advice: "Write down in CLAUDE.md or AGENTS.md how to run this here, so the agent does not have to guess."
-    },
-    {
-      name: "fails three times in a row",
-      policy: "no (tool! -> model){3,}",
-      together: false,
-      advice: "Open the run at the first failure. The agent is often missing one fact about your project."
-    }
-  ]
-};
-
-// src/grammar/fold.ts
-function fold(node) {
-  switch (node.t) {
-    case "step":
-      return node.body ? { ...node, body: fold(node.body) } : node;
-    case "seq": {
-      let items = node.items.map(fold);
-      for (let folded = tandem(items); folded.length < items.length; folded = tandem(items)) items = folded;
-      return sequence(items);
-    }
-    case "par":
-      return collapse(node.items.map(fold));
-    case "alt":
-      return choice(node.items.map(fold));
-    case "repeat":
-      return { ...node, node: fold(node.node) };
-    case "gap":
-      return node;
-  }
-}
-function tandem(items) {
-  const keys = items.map(print);
-  const folded = [];
-  let start2 = 0;
-  while (start2 < items.length) {
-    const [period, times] = longestRun(keys, start2);
-    folded.push(times === 1 ? items[start2] : repeat(fold(sequence(items.slice(start2, start2 + period))), times, times));
-    start2 += period * times;
-  }
-  return folded;
-}
-function longestRun(keys, start2) {
-  let best = [1, 1];
-  const rest = keys.length - start2;
-  for (let period = 1; period <= rest / 2 && best[0] * best[1] < rest; period += 1) {
-    let times = 1;
-    while ((times + 1) * period <= rest && repeats(keys, start2, start2 + times * period, period)) times += 1;
-    if (times > 1 && period * times > best[0] * best[1]) best = [period, times];
-  }
-  return best;
-}
-function repeats(keys, from, to, length) {
-  for (let k = 0; k < length; k += 1) if (keys[from + k] !== keys[to + k]) return false;
-  return true;
-}
-function collapse(branches) {
-  const groups = /* @__PURE__ */ new Map();
-  for (const branch of branches) append(groups, print(branch), branch);
-  return parallel([...groups.values()].map((group) => group.length === 1 ? group[0] : repeat(group[0], group.length, group.length, true)));
-}
-
-// src/grammar/match.ts
-var NOTHING = [];
-var UNBOUND = "\0";
-var product = (choices) => choices.reduce((combined, options) => combined.flatMap((pools) => options.map((option) => [...pools, ...option])), [[]]);
-var asNode = (expression) => typeof expression === "string" ? parse(expression) : expression;
-var KEYS = ["name", "resource"];
-var keysOf = (step2) => KEYS.filter((key2) => isVariable(step2[key2]));
-var occurrences = (nodes) => nodes.flatMap((node) => steps(node).map(([step2]) => step2)).filter((step2) => keysOf(step2).length);
-var variables = (nodes) => [...new Set(occurrences(nodes).flatMap((step2) => keysOf(step2).map((key2) => step2[key2])))].sort();
-var loosened = (pattern) => ({
-  ...pattern,
-  negated: false,
-  body: null,
-  name: isVariable(pattern.name) ? null : pattern.name,
-  resource: isVariable(pattern.resource) ? null : pattern.resource
-});
-function domain(name, nodes, run2) {
-  const found = /* @__PURE__ */ new Set([UNBOUND]);
-  for (const pattern of occurrences(nodes)) {
-    const test = tester(loosened(pattern));
-    for (const key2 of keysOf(pattern).filter((each) => pattern[each] === name)) {
-      for (const [step2] of steps(run2)) if (step2[key2] !== null && test(step2)) found.add(step2[key2]);
-    }
-  }
-  return [...found];
-}
-function required(node) {
-  switch (node.t) {
-    case "step":
-      return [...node.negated ? [] : [node], ...node.body ? required(node.body) : []];
-    case "seq":
-    case "par":
-      return node.items.flatMap(required);
-    case "repeat":
-      return node.lo > 0 ? required(node.node) : [];
-    default:
-      return [];
-  }
-}
-function tuples(pattern, names, run2) {
-  const test = tester(loosened(pattern));
-  const keys = keysOf(pattern).filter((key2) => names.includes(pattern[key2]));
-  const found = /* @__PURE__ */ new Map();
-  for (const [step2] of steps(run2)) {
-    if (!test(step2)) continue;
-    const binding = /* @__PURE__ */ new Map();
-    let consistent = true;
-    for (const key2 of keys) {
-      const [name, value] = [pattern[key2], step2[key2]];
-      if (value === null || binding.has(name) && binding.get(name) !== value) consistent = false;
-      else binding.set(name, value);
-    }
-    if (consistent) found.set(JSON.stringify([...binding]), binding);
-  }
-  return [...found.values()];
-}
-var compatible = (binding, other) => [...other].every(([name, value]) => (binding.get(name) ?? value) === value);
-function assignments(names, nodes, run2) {
-  return names.reduce(
-    (found, name) => {
-      const options = domain(name, nodes, run2);
-      return found.flatMap((binding) => options.map((value) => new Map([...binding, [name, value]])));
-    },
-    [/* @__PURE__ */ new Map()]
-  );
-}
-function bindings(names, nodes, run2) {
-  let found = [/* @__PURE__ */ new Map()];
-  for (const pattern of nodes.flatMap(required).filter((step2) => keysOf(step2).some((key2) => names.includes(step2[key2])))) {
-    const options = tuples(pattern, names, run2);
-    found = found.flatMap((binding) => options.filter((option) => compatible(binding, option)).map((option) => new Map([...binding, ...option])));
-  }
-  const rest = assignments(
-    names.filter((name) => !found.some((binding) => binding.has(name))),
-    nodes,
-    run2
-  );
-  return found.flatMap((binding) => rest.map((more) => new Map([...binding, ...more])));
-}
-function bind(node, binding) {
-  if (!binding.size) return node;
-  switch (node.t) {
-    case "step":
-      return bindStep(node, binding);
-    case "repeat":
-      return { ...node, node: bind(node.node, binding) };
-    case "gap":
-      return node;
-    default:
-      return { ...node, items: node.items.map((item) => bind(item, binding)) };
-  }
-}
-function bindStep(node, binding) {
-  const resolve = (value) => isVariable(value) ? binding.get(value) ?? value : value;
-  return { ...node, name: resolve(node.name), resource: resolve(node.resource), body: node.body && bind(node.body, binding) };
-}
-var bound2 = (spec, run2) => bindings(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
-var assigned = (spec, run2) => assignments(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
-var joins = (node) => node.t === "seq" || (node.t === "repeat" || node.t === "alt") && children(node).some(joins);
-function find(run2, query) {
-  const ground2 = trace(run2);
-  const isQuery = joins(asNode(query));
-  const lists = [...new Matcher().sequences(ground2, 0)];
-  const reach = lists.map(({ items }) => items.map((_, start2) => start2));
-  for (const pattern of bound2(asNode(query), ground2)) {
-    const matcher = new Matcher(isQuery);
-    lists.forEach(
-      ({ items }, k) => items.forEach((_, start2) => matcher.ends(pattern, items, start2).forEach((end) => reach[k][start2] = Math.max(reach[k][start2], end)))
-    );
-  }
-  const hits = [];
-  for (const [k, { items, at }] of lists.entries()) {
-    let start2 = 0;
-    while (start2 < items.length) {
-      const end = reach[k][start2];
-      if (end === start2) {
-        start2 += 1;
-        continue;
-      }
-      const matched = sequence(items.slice(start2, end));
-      hits.push({ text: print(fold(matched)), steps: Array.from({ length: stepCount(matched) }, (_, offset2) => at[start2] + offset2) });
-      start2 = end;
-    }
-  }
-  return hits;
-}
-function deviation(run2, spec, partial) {
-  const items = run2.t === "seq" ? run2.items : [run2];
-  let longest = -1;
-  for (const each of assigned(spec, run2)) {
-    const matcher = new Matcher();
-    if (!partial && matcher.full(each, run2)) return null;
-    if (matcher.viable(each, items, 0)) {
-      if (partial) return null;
-      longest = items.length;
-      continue;
-    }
-    let [allowed, refused] = [0, items.length];
-    while (refused - allowed > 1) {
-      const middle = allowed + refused >> 1;
-      if (new Matcher().viable(each, items.slice(0, middle), 0)) allowed = middle;
-      else refused = middle;
-    }
-    longest = Math.max(longest, allowed);
-  }
-  if (longest >= items.length) return [];
-  const from = placed(items, 0)[longest][1];
-  return Array.from({ length: stepCount(items[longest]) }, (_, offset2) => from + offset2);
-}
-var Matcher = class {
-  constructor(isQuery = false) {
-    this.isQuery = isQuery;
-  }
-  ids = /* @__PURE__ */ new Map();
-  lists = /* @__PURE__ */ new WeakMap();
-  memo = /* @__PURE__ */ new Map();
-  open = /* @__PURE__ */ new Map();
-  spreading = /* @__PURE__ */ new WeakMap();
-  items(node) {
-    return remember(this.lists, node, () => node.t === "seq" ? node.items : [node]);
-  }
-  *sequences(node, base) {
-    const items = this.items(node);
-    const at = placed(items, base).map(([, start2]) => start2);
-    yield { items, at };
-    for (const [k, item] of items.entries()) {
-      if (item.t === "step" && item.body) yield* this.sequences(item.body, at[k] + 1);
-      if (item.t !== "par") continue;
-      let start2 = at[k];
-      for (const branch of item.items) {
-        yield* this.sequences(branch, start2);
-        start2 += stepCount(branch);
-      }
-    }
-  }
-  full(spec, node) {
-    const items = this.items(node);
-    return this.ends(spec, items, 0).has(items.length);
-  }
-  ends(spec, items, start2) {
-    return remember(this.memo, `${this.id(spec)}:${this.id(items)}:${start2}`, () => this.compute(spec, items, start2));
-  }
-  viable(spec, items, start2) {
-    return remember(this.open, `${this.id(spec)}:${this.id(items)}:${start2}`, () => this.prefix(spec, items, start2));
-  }
-  id(value) {
-    return remember(this.ids, value, () => this.ids.size);
-  }
-  compute(spec, items, start2) {
-    const here = start2 < items.length ? items[start2] : null;
-    switch (spec.t) {
-      case "step":
-        return new Set(here && this.touches(spec, here) ? [start2 + 1] : []);
-      case "gap":
-        return new Set(Array.from({ length: items.length - start2 + 1 }, (_, k) => start2 + k));
-      case "seq": {
-        let positions = /* @__PURE__ */ new Set([start2]);
-        for (const item of spec.items) positions = new Set([...positions].flatMap((position) => [...this.ends(item, items, position)]));
-        return positions;
-      }
-      case "alt":
-        return new Set(spec.items.flatMap((option) => [...this.ends(option, items, start2)]));
-      case "repeat":
-        return spec.parallel ? this.copies(spec, items, start2) : this.repeat(spec, items, start2);
-      case "par":
-        return this.branches(spec, items, start2);
-    }
-  }
-  prefix(spec, items, start2) {
-    if (start2 >= items.length) return true;
-    const last = start2 + 1 === items.length;
-    switch (spec.t) {
-      case "step":
-        return last && this.ends(spec, items, start2).has(start2 + 1);
-      case "gap":
-        return true;
-      case "seq": {
-        let positions = /* @__PURE__ */ new Set([start2]);
-        for (const item of spec.items) {
-          if ([...positions].some((position) => this.viable(item, items, position))) return true;
-          positions = new Set([...positions].flatMap((position) => [...this.ends(item, items, position)]));
-        }
-        return positions.has(items.length);
-      }
-      case "alt":
-        return spec.items.some((option) => this.viable(option, items, start2));
-      case "repeat":
-        return spec.parallel ? this.openCopies(spec, items, start2, last) : this.openRounds(spec, items, start2);
-      case "par":
-        return spec.items.some((item, k) => this.alone(spec.items, k) && this.viable(item, items, start2)) || last && this.spread(spec, items[start2]);
-    }
-  }
-  openRounds(spec, items, start2) {
-    const seen = /* @__PURE__ */ new Set([start2]);
-    let frontier = [start2];
-    for (let rounds = 0; frontier.length; rounds += 1) {
-      if (frontier.includes(items.length)) return true;
-      if (spec.hi !== null && rounds >= spec.hi) return false;
-      if (frontier.some((position) => this.viable(spec.node, items, position))) return true;
-      frontier = [...new Set(frontier.flatMap((position) => [...this.ends(spec.node, items, position)]))].filter((end) => !seen.has(end));
-      frontier.forEach((end) => seen.add(end));
-    }
-    return false;
-  }
-  openCopies(spec, items, start2, last) {
-    const single = spec.hi !== 0 && (spec.lo <= 1 || this.nullable(spec.node)) && this.viable(spec.node, items, start2);
-    return single || last && this.spread(spec, items[start2]);
-  }
-  repeat(spec, items, start2) {
-    const reached = new Set(spec.lo === 0 ? [start2] : []);
-    let frontier = /* @__PURE__ */ new Set([start2]);
-    const limit = spec.hi ?? items.length - start2 + spec.lo + 1;
-    for (let rounds = 1; rounds <= limit; rounds += 1) {
-      frontier = new Set([...frontier].flatMap((position) => [...this.ends(spec.node, items, position)]));
-      if (!frontier.size || rounds > spec.lo && [...frontier].every((end) => reached.has(end))) break;
-      if (rounds >= spec.lo) frontier.forEach((end) => reached.add(end));
-    }
-    return reached;
-  }
-  copies(spec, items, start2) {
-    const empty = this.nullable(spec.node);
-    const ends = new Set(spec.lo === 0 || empty ? [start2] : []);
-    if (spec.hi !== 0 && (spec.lo <= 1 || empty)) this.ends(spec.node, items, start2).forEach((end) => ends.add(end));
-    if (this.spread(spec, items[start2])) ends.add(start2 + 1);
-    return ends;
-  }
-  branches(spec, items, start2) {
-    const ends = new Set(spec.items.every((item) => this.nullable(item)) ? [start2] : []);
-    spec.items.forEach((item, k) => {
-      if (this.alone(spec.items, k)) this.ends(item, items, start2).forEach((end) => ends.add(end));
-    });
-    if (this.spread(spec, items[start2])) ends.add(start2 + 1);
-    return ends;
-  }
-  spread(spec, here) {
-    if (here?.t !== "par") return false;
-    return this.layouts(spec, here.items.length).some((pools) => this.assign(pools, here.items));
-  }
-  nullable(spec) {
-    return this.ends(spec, NOTHING, 0).has(0);
-  }
-  alone(items, k) {
-    return items.every((other, j) => j === k || this.nullable(other));
-  }
-  spreads(spec) {
-    return remember(this.spreading, spec, () => {
-      switch (spec.t) {
-        case "step":
-          return false;
-        case "par":
-        case "gap":
-          return true;
-        case "alt":
-          return spec.items.some((option) => this.spreads(option));
-        case "seq":
-          return spec.items.some((item, k) => this.spreads(item) && this.alone(spec.items, k));
-        case "repeat":
-          if (spec.hi === 0) return false;
-          if (spec.parallel) return spec.hi === null || spec.hi > 1 || this.spreads(spec.node);
-          return this.spreads(spec.node) && (spec.lo <= 1 || this.nullable(spec.node));
-      }
-    });
-  }
-  layouts(spec, n) {
-    const single = [[{ node: spec, lo: 1, hi: 1 }]];
-    if (!this.spreads(spec)) return single;
-    switch (spec.t) {
-      case "gap":
-        return [[{ node: spec, lo: 0, hi: null }]];
-      case "par":
-        return product(spec.items.map((item) => this.layouts(item, n)));
-      case "alt":
-        return spec.items.flatMap((option) => this.layouts(option, n));
-      case "seq":
-        return [...single, ...spec.items.flatMap((item, k) => this.alone(spec.items, k) ? this.layouts(item, n) : [])];
-      case "repeat":
-        return spec.parallel ? this.scaled(spec, n) : [...single, ...this.layouts(spec.node, n)];
-      default:
-        return single;
-    }
-  }
-  scaled(spec, n) {
-    if (!this.spreads(spec.node)) return [[{ node: spec.node, lo: spec.lo, hi: spec.hi }]];
-    const options = this.layouts(spec.node, n);
-    const least = this.nullable(spec.node) ? 0 : spec.lo;
-    const most = Math.min(spec.hi ?? n, n);
-    const found = /* @__PURE__ */ new Map();
-    let reached = /* @__PURE__ */ new Map([["", []]]);
-    for (let copies2 = 0; copies2 <= most && reached.size; copies2 += 1) {
-      if (copies2 >= least) reached.forEach((pools, key2) => found.set(key2, pools));
-      const next = /* @__PURE__ */ new Map();
-      for (const pools of reached.values()) {
-        for (const option of options) {
-          const merged = this.merge([...pools, ...option], n);
-          if (merged) next.set(this.key(merged), merged);
-        }
-      }
-      reached = next;
-    }
-    return [...found.values()];
-  }
-  merge(pools, n) {
-    const merged = /* @__PURE__ */ new Map();
-    for (const { node, lo, hi } of pools) {
-      const held = merged.get(node) ?? { node, lo: 0, hi: 0 };
-      merged.set(node, { node, lo: held.lo + lo, hi: Math.min((held.hi ?? 0) + (hi ?? n), n) });
-    }
-    const least = [...merged.values()].reduce((total, pool) => total + (this.nullable(pool.node) ? 0 : pool.lo), 0);
-    return least > n ? null : [...merged.values()];
-  }
-  key(pools) {
-    return pools.map(({ node, lo, hi }) => `${this.id(node)}:${lo}:${hi}`).sort().join(" ");
-  }
-  assign(pools, branches) {
-    const lows = pools.map((pool) => this.nullable(pool.node) ? 0 : pool.lo);
-    const highs = pools.map((pool) => Math.min(pool.hi ?? branches.length, branches.length));
-    const fits2 = branches.map((branch) => pools.flatMap((pool, k) => this.full(pool.node, branch) ? [k] : []));
-    const owner = branches.map(() => null);
-    const taken = pools.map(() => 0);
-    const seat = (branch, caps, seen) => {
-      for (const pool of fits2[branch]) {
-        if (seen.has(pool)) continue;
-        seen.add(pool);
-        if (taken[pool] < caps[pool] || owner.some((held, other) => held === pool && seat(other, caps, seen))) {
-          const previous = owner[branch];
-          if (previous !== null) taken[previous] -= 1;
-          owner[branch] = pool;
-          taken[pool] += 1;
-          return true;
-        }
-      }
-      return false;
-    };
-    branches.forEach((_, branch) => seat(branch, lows, /* @__PURE__ */ new Set()));
-    if (taken.some((count, k) => count < lows[k])) return false;
-    return branches.every((_, branch) => owner[branch] !== null || seat(branch, highs, /* @__PURE__ */ new Set()));
-  }
-  touches(spec, node) {
-    if (node.t === "step") return this.step(spec, node);
-    if (!this.isQuery || node.t !== "par") return false;
-    const own = node.items.flatMap((branch) => this.items(branch)).filter((item) => item.t === "step");
-    return spec.negated ? own.every((item) => this.step(spec, item)) : own.some((item) => this.step(spec, item));
-  }
-  step(spec, node) {
-    const matched = (spec.actor === ANY || spec.actor === node.actor) && (spec.name === null || spec.name === node.name) && (spec.resource === null || spec.resource === node.resource) && (node.failed ? !spec.passed : !spec.failed) && (spec.sig === null || covers(spec.sig, node.sig)) && (spec.body === null || node.body !== null && this.full(spec.body, node.body));
-    return matched !== spec.negated;
-  }
-};
-function tester(spec) {
-  const matcher = new Matcher();
-  return (node) => matcher.step(spec, node);
-}
-var fits = (rep2, other) => rep2.role === other.role && (rep2.medium === null || rep2.medium === other.medium) && (other.many || !rep2.many);
-var subset = (wanted, given) => wanted.every((rep2) => given.some((other) => fits(rep2, other)));
-var covers = (spec, sig) => sig !== null && subset(spec.inputs, sig.inputs) && subset(spec.outputs, sig.outputs);
-
-// src/grammar/order.ts
-function related(run2, left, right2, order) {
-  const found = /* @__PURE__ */ new Map();
-  const first2 = (node, base) => {
-    if (node.t === "step") return right2(node) ? base : node.body ? first2(node.body, base + 1) : null;
-    if (node.t !== "seq" && node.t !== "par") return null;
-    for (const [item, at] of placed(node.items, base)) {
-      const hit = first2(item, at);
-      if (hit !== null) return hit;
-    }
-    return null;
-  };
-  const earlier = (node, base, seen) => {
-    if (node.t === "step") {
-      if (left(node)) found.set(base, seen);
-      if (node.body) earlier(node.body, base + 1, seen ?? (right2(node) ? base : null));
-      return;
-    }
-    if (node.t !== "seq" && node.t !== "par") return;
-    let carried = seen;
-    for (const [item, at] of placed(node.items, base)) {
-      earlier(item, at, node.t === "seq" ? carried : seen);
-      if (node.t === "seq") carried = carried ?? first2(item, at);
-    }
-  };
-  const later = (node, base, ahead) => {
-    if (node.t === "step") {
-      if (left(node)) found.set(base, (node.body ? first2(node.body, base + 1) : null) ?? ahead);
-      if (node.body) later(node.body, base + 1, ahead);
-      return;
-    }
-    if (node.t !== "seq" && node.t !== "par") return;
-    let carried = ahead;
-    for (const [item, at] of placed(node.items, base).reverse()) {
-      later(item, at, node.t === "seq" ? carried : ahead);
-      if (node.t === "seq") carried = first2(item, at) ?? carried;
-    }
-  };
-  const beside = (node, base, alongside) => {
-    if (node.t === "step") {
-      if (left(node)) found.set(base, alongside);
-      if (node.body) beside(node.body, base + 1, alongside);
-      return;
-    }
-    if (node.t === "seq") placed(node.items, base).forEach(([item, at]) => beside(item, at, alongside));
-    if (node.t !== "par") return;
-    const branches = placed(node.items, base);
-    const hits = branches.map(([item, at]) => first2(item, at));
-    branches.forEach(([item, at], k) => beside(item, at, alongside ?? hits.find((hit, j) => j !== k && hit !== null) ?? null));
-  };
-  const walk = { after: earlier, before: later, with: beside }[order];
-  walk(run2, 0, null);
-  return found;
-}
-
-// src/grammar/check.ts
-function check(run2, policy, { partial = false } = {}) {
-  const ground2 = trace(run2);
-  return (typeof policy === "string" ? parsePolicy(policy) : policy).flatMap((clause) => {
-    const text2 = printClause(clause);
-    return broken(ground2, clause, partial).map((positions) => ({ clause: text2, steps: positions }));
-  });
-}
-function broken(run2, clause, partial) {
-  switch (clause.t) {
-    case "design": {
-      const found = deviation(run2, clause.process, partial);
-      return found ? [found] : [];
-    }
-    case "absent":
-      return find(run2, clause.pattern).map((hit) => hit.steps);
-    case "rule":
-      if (partial && clause.every && clause.order !== "after") return [];
-      return unique(ruled(run2, clause));
-  }
-}
-function ruled(run2, clause) {
-  const own = variables([clause.left]);
-  const extra = variables([clause.right]).filter((name) => !own.includes(name));
-  const more = bindings(extra, [clause.right], run2);
-  return bindings(own, [clause.left], run2).flatMap((binding) => {
-    const left = tester(bindStep(clause.left, binding));
-    const rights = more.map((each) => tester(bindStep(clause.right, new Map([...binding, ...each]))));
-    const right2 = (step2) => rights.some((test) => test(step2));
-    return [...related(run2, left, right2, clause.order)].flatMap(([position, witness]) => {
-      if (clause.every) return witness === null ? [[position]] : [];
-      return witness === null ? [] : [[position, witness].sort((a, b) => a - b)];
-    });
-  });
-}
-function unique(found) {
-  const seen = /* @__PURE__ */ new Set();
-  return found.filter((positions) => {
-    const key2 = positions.join(",");
-    return !seen.has(key2) && Boolean(seen.add(key2));
-  }).sort((a, b) => a[0] - b[0] || (a[1] ?? -1) - (b[1] ?? -1));
-}
-
-// src/text/patterns.ts
-var PATTERNS = patterns_default.problems;
-var RECOVERY = parsePolicy(patterns_default.recovery);
-function failures(run2) {
-  const all = steps(run2).map(([step2]) => step2);
-  if (!all.some((step2) => step2.failed && step2.actor === "tool")) return [];
-  const left = new Set(check(run2, RECOVERY).flatMap((violation) => violation.steps));
-  return all.flatMap((step2, position) => step2.failed && step2.actor === "tool" ? [{ step: step2, isRecovered: !left.has(position) }] : []);
-}
-function matches(run2, text2, options = {}) {
-  const policy = parsePolicy(text2);
-  const [only] = policy;
-  if (policy.length === 1 && only.t === "design") return find(run2, only.process);
-  return policy.flatMap((clause) => broken2(run2, clause, options));
-}
-function broken2(run2, clause, options = {}) {
-  if (clause.t === "absent") return find(run2, clause.pattern);
-  const all = steps(run2).map(([step2]) => step2);
-  return check(run2, [clause], options).map(({ steps: positions }) => ({
-    text: proof(
-      clause,
-      positions.map((position) => all[position])
-    ),
-    steps: positions
-  }));
-}
-function proof(clause, witnesses) {
-  if (!witnesses.length) return "ends before the design does";
-  if (clause.t === "design") return `leaves the design at ${label(witnesses[0])}`;
-  return witnesses.map(label).join(clause.t === "rule" && clause.order === "with" ? " || " : " -> ... -> ");
-}
-
-// src/text/strip.ts
-var FAILED = { cell: "\u2717", tone: "fail" };
-var LOOKS = [
-  ["human", { cell: "\u2503", tone: "human" }],
-  ["agent", { cell: "\u2588", tone: "agent" }],
-  ["code", { cell: "\u2583", tone: "code" }],
-  ["tool", { cell: "\u2585", tone: "tool" }],
-  ["model", { cell: "\u2581", tone: "model" }]
-];
-var LEGEND = [...LOOKS, ["failed", FAILED]].flatMap(([name, { cell, tone }]) => [span(`${cell} `, tone), span(`${name}   `, "muted")]);
-function look(steps2) {
-  if (steps2.some((step2) => step2.failed)) return FAILED;
-  return LOOKS.find(([actor]) => steps2.some((step2) => step2.actor === actor))?.[1] ?? FAILED;
-}
-function strip(steps2, columns, hits = /* @__PURE__ */ new Set()) {
-  const cells = Math.min(steps2.length, columns);
-  const from = (cell) => Math.floor(cell * steps2.length / cells);
-  const line = [];
-  for (let index = 0; index < cells; index += 1) {
-    const [start2, end] = [from(index), from(index + 1)];
-    const { cell, tone } = look(steps2.slice(start2, end));
-    const marked2 = Array.from({ length: end - start2 }, (_, offset2) => start2 + offset2).some((step2) => hits.has(step2));
-    const last = line.at(-1);
-    if (last?.tone === tone && Boolean(last.marked) === marked2) last.text += cell;
-    else line.push({ ...span(cell, tone), ...marked2 ? { marked: marked2 } : {} });
-  }
-  return line;
+  return { node: parallel(branches.map((branch2) => branch2.node)), time: branches.flatMap((branch2) => branch2.time), branches };
 }
 
 // grammar/conventions.json
@@ -1584,7 +873,7 @@ var VOCABULARY = new Map(
 );
 
 // src/standards/commands.ts
-var [SHELLS, SETUP, WRAPPERS, PROGRAMS] = [COMMANDS.shells, COMMANDS.setup, COMMANDS.wrappers, COMMANDS.programs].map((names) => new Set(names));
+var [SHELLS, SETUP, WRAPPERS, PROGRAMS] = [COMMANDS.shells, COMMANDS.setup, COMMANDS.wrappers, COMMANDS.programs].map((names2) => new Set(names2));
 var QUOTED = /"[^"]*"|'[^']*'/g;
 var SEPARATOR = /&&|\|\||[;\n|]/;
 var ASSIGNMENT = /^\w+=/;
@@ -1621,6 +910,867 @@ function invoked(part) {
   const [subcommand = "", script = ""] = after(rest, HARMLESS);
   if (!SUBCOMMAND.test(subcommand)) return program;
   return [program, subcommand, ...subcommand === RUNS && SUBCOMMAND.test(script) ? [script] : []].join(" ");
+}
+
+// grammar/work.json
+var work_default = {
+  tools: {
+    aside: ["todo", "taskcreate", "taskupdate", "tasklist", "taskget", "toolsearch"],
+    run: ["task", "skill", "ask", "plan", "bash", "shell", "powershell", "pwsh", "terminal", "exec", "execute", "run", "python", "ipython"],
+    change: ["edit", "write", "multiedit", "patch", "create", "update", "insert", "replace", "delete", "remove", "rename", "move"],
+    look: ["read", "grep", "glob", "ls", "list", "get", "search", "fetch", "find", "view", "open", "query", "browse", "retrieve"]
+  },
+  looks: ["cat", "cd", "du", "fd", "find", "grep", "head", "jq", "less", "ls", "pwd", "rg", "stat", "tail", "tree", "wc", "which", "Get-ChildItem", "Get-Content", "Select-String", "git blame", "git diff", "git log", "git show", "git status"]
+};
+
+// src/text/work.ts
+var COLUMNS = ["look", "change", "run"];
+var TOOLS = new Map(["aside", ...COLUMNS].flatMap((kind) => work_default.tools[kind].map((word) => [word, kind])));
+var LOOKS = new Set(work_default.looks);
+var WORD = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])/g;
+function kindOf({ actor, name, resource, failed }) {
+  if (actor === "human" || actor === "agent") return actor;
+  if (actor === "model") return failed ? "run" : "answer";
+  if (isShell(name)) return resource && LOOKS.has(resource) ? "look" : "run";
+  const known = [name ?? "", ...name?.match(WORD) ?? []].map((word) => TOOLS.get(word.toLowerCase()));
+  const kind = known.find(Boolean) ?? "run";
+  return failed && kind === "aside" ? "run" : kind;
+}
+function work(run2) {
+  const all = [];
+  let prompt = 0;
+  const visit = (node, depth, group, broken3) => {
+    const isStep = node.t === "step";
+    if (isStep) {
+      const tried = `${node.actor}.${node.name}@${node.resource}`;
+      if (node.actor === "human" && !depth) prompt += 1;
+      all.push({ step: node, kind: kindOf(node), prompt, isFix: !node.failed && broken3.delete(tried), depth, group, steps: [all.length] });
+      if (node.failed) broken3.add(tried);
+    }
+    const within = isStep ? null : group ?? (node.t === "par" ? node : null);
+    const failures2 = isStep ? /* @__PURE__ */ new Set() : broken3;
+    for (const child of children(node)) visit(child, isStep ? depth + 1 : depth, within, failures2);
+  };
+  visit(run2, 0, null, /* @__PURE__ */ new Set());
+  return all.flatMap((each, index) => {
+    if (leadsToCall(each, all[index + 1])) return [];
+    const before = all[index - 1];
+    return [before && leadsToCall(before, each) ? { ...each, steps: [...before.steps, ...each.steps] } : each];
+  });
+}
+var leadsToCall = ({ kind, depth }, next) => kind === "answer" && next?.depth === depth && next.step.actor !== "model" && next.step.actor !== "human";
+var isColumn = (kind) => COLUMNS.some((column) => column === kind);
+var fileName = (resource) => resource.replace(/^.*\/(?=[^/])/, "");
+var called = ({ actor, name, resource }) => resource ? fileName(resource) : name ?? actor;
+var spoken = ({ actor, name, resource }) => [name ?? actor, ...resource ? [fileName(resource)] : []].join(" ");
+
+// src/text/names.ts
+var SEPARATOR2 = span(", ", "muted");
+function names(done, columns, hits = /* @__PURE__ */ new Set()) {
+  const isHit = ({ steps: steps2 }) => steps2.some((step2) => hits.has(step2));
+  const all = tallied(done).sort((a, b) => Number(isHit(b)) - Number(isHit(a)));
+  const line = [];
+  for (const [index, each] of all.entries()) {
+    const left = all.slice(index + 1);
+    const signs = signsOf(each);
+    const room = columns - width(line) - width(signs) - (left.length ? width(more(left)) : 0);
+    const name = { ...span(each.name, each.failed && !each.isFixed ? "fail" : each.kind), steps: each.steps };
+    if (index && width([SEPARATOR2, name]) > room) return [...line, ...more(all.slice(index))];
+    line.push(...index ? [SEPARATOR2, name] : clipped([name], Math.max(1, room)), ...signs);
+  }
+  return line;
+}
+var answered = (done) => done.some(({ kind }) => kind === "answer") && !done.some(({ kind }) => isColumn(kind)) ? [span("answered", "muted")] : [];
+var more = (left) => [{ ...span(`, +${left.length}`, "muted"), steps: left.flatMap(({ steps: steps2 }) => steps2) }];
+function tallied(done) {
+  const found = /* @__PURE__ */ new Map();
+  for (const { step: step2, steps: steps2, kind, isFix } of done) {
+    if (!isColumn(kind)) continue;
+    const key2 = `${kind} ${step2.resource ?? step2.name}`;
+    const known = found.get(key2);
+    found.set(key2, {
+      name: called(step2),
+      kind,
+      steps: [...known?.steps ?? [], ...steps2],
+      count: (known?.count ?? 0) + 1,
+      failed: (known?.failed ?? 0) + Number(Boolean(step2.failed)),
+      isFixed: !step2.failed && (isFix || Boolean(known?.isFixed)),
+      isFile: Boolean(step2.resource) && !isShell(step2.name)
+    });
+  }
+  return [...found.values()].sort(
+    (a, b) => Number(b.failed > 0) - Number(a.failed > 0) || COLUMNS.indexOf(a.kind) - COLUMNS.indexOf(b.kind) || Number(b.isFile) - Number(a.isFile) || b.count - a.count
+  );
+}
+function signsOf({ count, failed, isFixed }) {
+  return [
+    ...count > 1 && !failed ? [span(` ${count}`, "muted")] : [],
+    ...failed ? [span(` \u2717${failed > 1 ? failed : ""}`, "fail")] : [],
+    ...isFixed ? [span(" \u2713", "good")] : []
+  ];
+}
+
+// src/text/graph.ts
+var TITLES = { look: "looked at", change: "changed", run: "ran" };
+var HEAD = { least: 6, most: 20, share: 1 / 3 };
+var GAP2 = 2;
+var RAIL = "\u2502 ";
+function graph(run2, columns, hits) {
+  const all = work(run2);
+  const rows = lane(all, "");
+  const longest = Math.max(HEAD.least, ...rows.map(({ head: head2 }) => width(head2) + GAP2));
+  const wide = Math.min(longest, HEAD.most, Math.floor(columns * HEAD.share));
+  const each = Math.floor((columns - wide) / COLUMNS.length);
+  const table = (head2, cells) => [...cell(head2, wide), ...cells.flatMap((line) => cell(line, each))];
+  const count = (column) => all.filter(({ kind }) => kind === column).length.toLocaleString("en-US");
+  return {
+    heading: table(
+      [],
+      COLUMNS.map((column) => [span(TITLES[column], column), span(` ${count(column)}`, "muted")])
+    ),
+    rows: rows.map(({ head: head2, done }) => {
+      const cells = COLUMNS.map(
+        (column) => names(
+          done.filter(({ kind }) => kind === column),
+          each - GAP2,
+          hits
+        )
+      );
+      const asides = done.filter(({ kind }) => !isColumn(kind)).flatMap(({ steps: steps2 }) => steps2);
+      const own = head2.map((part, index) => index === head2.length - 1 ? { ...part, steps: [...part.steps ?? [], ...asides] } : part);
+      return table(own, [[...cells[0], ...answered(done)], ...cells.slice(1)]);
+    })
+  };
+}
+function cell(line, columns) {
+  const own = clipped(line, columns - 1);
+  return [...own, span(" ".repeat(columns - width(own)))];
+}
+function lane(all, indent, head2) {
+  const rows = head2 ? [{ head: head2, done: [] }] : [];
+  let isOpen = rows.length > 0;
+  units(all).forEach((unit, index, found) => {
+    const { each, isBranch } = unit;
+    if (isBranch) rows.push(...branch(unit, indent, isTogether(found[index - 1], unit), isTogether(unit, found[index + 1])));
+    else if (each.kind === "human") rows.push({ head: prompted(each, indent), done: [] });
+    else {
+      if (!isOpen || startsRound(each, rows[rows.length - 1])) rows.push({ head: [span(indent + RAIL, "muted")], done: [] });
+      rows[rows.length - 1].done.push(each);
+    }
+    isOpen = !isBranch;
+  });
+  return rows;
+}
+var prompted = ({ prompt, depth, steps: steps2 }, indent) => [span(indent, "muted"), { ...span(depth ? "\u276F" : `\u276F ${prompt}`, "human"), steps: steps2 }];
+var startsRound = ({ kind }, { done }) => kind === "change" && done.some((earlier) => earlier.kind === "run");
+function units(all) {
+  const found = [];
+  for (const each of all) {
+    const last = found.at(-1);
+    if (last && each.depth > last.each.depth) {
+      last.body.push(each);
+      last.isBranch = true;
+    } else found.push({ each, body: [], isBranch: each.kind === "agent" });
+  }
+  return found;
+}
+var isTogether = (one, other2) => Boolean(one?.isBranch && other2?.isBranch && one.each.group && one.each.group === other2.each.group);
+function branch({ each, body }, indent, isJoined, isFollowed) {
+  const fork = isJoined ? isFollowed ? "\u2502\u251C " : "\u2502\u2570 " : isFollowed ? "\u251C\u252C " : "\u251C\u2500 ";
+  const { name, actor, failed } = each.step;
+  const head2 = [span(indent + fork, "muted"), { ...span(`${failed ? "\u2717 " : ""}${name ?? actor}`, failed ? "fail" : "agent"), steps: each.steps }];
+  return lane(body, indent + (isFollowed ? "\u2502\u2502 " : "\u2502  "), head2);
+}
+
+// src/text/layout.ts
+var INDENT = 2;
+var HANG = 3;
+var OPENS_TURN = /* @__PURE__ */ new Set(["model", "human"]);
+function layout(run2, columns = Infinity, isFolding = true) {
+  const lines = [[]];
+  const open = (indent) => void lines.push(indent ? [span(" ".repeat(indent))] : []);
+  const put = (indent, text2, tone = "muted", steps2) => {
+    const line = lines[lines.length - 1];
+    if (width(line) > indent + HANG && width(line) + text2.trimEnd().length > columns) open(indent + HANG);
+    lines[lines.length - 1].push({ text: text2, tone, ...steps2 ? { steps: steps2 } : {} });
+  };
+  const folded = (units2, at) => grouped(units2, at, isFolding);
+  const process = (node, at, indent) => {
+    if (node.t === "par") return parallel2(folded(node.items.map(alone), at), indent);
+    folded(turns(node.t === "seq" ? node.items : [node]), at).forEach((turn, index) => {
+      if (index) {
+        open(indent);
+        put(indent, "-> ");
+      }
+      repeated(turn, "{}", indent);
+    });
+  };
+  const parallel2 = (branches, indent) => branches.forEach((branch2, index) => {
+    if (index) put(indent, " || ");
+    repeated(branch2, "[]", indent);
+  });
+  const repeated = ({ items, count, at }, [before, after2], indent) => {
+    const isGrouped = count > 1 && (items.length > 1 || items[0].t === "par" && folded(items[0].items.map(alone), at).length === 1);
+    if (isGrouped) put(indent, "(");
+    chain(items, at, indent);
+    if (isGrouped) put(indent, ")");
+    if (count > 1) put(indent, `${before}${count}${after2}`);
+  };
+  const chain = (items, at, indent) => placed(items, 0).forEach(([item, offset2], index) => {
+    if (index) put(indent, " -> ");
+    term(item, shifted(at, offset2), indent);
+  });
+  const term = (node, at, indent) => {
+    if (node.t === "step") return step2(node, at, indent);
+    if (node.t !== "par" && node.t !== "seq") return put(indent, print(node));
+    const branches = node.t === "par" ? folded(node.items.map(alone), at) : [];
+    const isGrouped = branches.length !== 1;
+    if (isGrouped) put(indent, "(");
+    if (node.t === "seq") chain(node.items, at, indent);
+    parallel2(branches, indent);
+    if (isGrouped) put(indent, ")");
+  };
+  const step2 = (node, at, indent) => {
+    const tone = node.failed ? "fail" : node.actor;
+    const shown2 = label(node).length > columns - indent - HANG ? shortened(node) : node;
+    if (!node.body) return put(indent, label(shown2), tone, at);
+    put(indent, `${label({ ...shown2, failed: false })}{`, tone, at);
+    open(indent + INDENT);
+    process(node.body, shifted(at, 1), indent + INDENT);
+    open(indent);
+    put(indent, node.failed ? "}!" : "}", tone);
+  };
+  process(run2, [0], 0);
+  return lines;
+}
+var alone = (node) => [node];
+var shortened = (node) => ({ ...node, resource: node.resource && node.resource.replace(/^.*\/(?=[^/])/, "\u2026/") });
+var shifted = (at, by) => at.map((position) => position + by);
+var opensTurn = (item) => item.t === "step" && OPENS_TURN.has(item.actor);
+function turns(items) {
+  if (items.every((item) => item.t === "step" && !OPENS_TURN.has(item.actor))) return items.map(alone);
+  const found = [];
+  for (const item of items) {
+    if (!found.length || opensTurn(item)) found.push([item]);
+    else found[found.length - 1].push(item);
+  }
+  return found;
+}
+function grouped(units2, at, isFolding) {
+  const found = [];
+  let offset2 = 0;
+  for (const items of units2) {
+    const key2 = items.map(print).join(" -> ");
+    const last = found[found.length - 1];
+    if (isFolding && last?.key === key2) {
+      last.count += 1;
+      last.at.push(...shifted(at, offset2));
+    } else found.push({ key: key2, items, count: 1, at: shifted(at, offset2) });
+    offset2 += items.reduce((total, item) => total + stepCount(item), 0);
+  }
+  return found;
+}
+
+// grammar/patterns.json
+var patterns_default = {
+  recovery: "every tool.$x@$f! before tool.$x@$f~! & every tool.$x! before tool.$x~!",
+  problems: [
+    {
+      name: "two agents change one file at once",
+      policy: "no tool.Edit@$f with tool.Edit@$f & no tool.Edit@$f with tool.Write@$f & no tool.Write@$f with tool.Write@$f",
+      together: true,
+      advice: "Give each agent its own files or its own git worktree, or let agentwatch guard ask before the second edit."
+    },
+    {
+      name: "repeats what just failed",
+      policy: "no tool.$x@$f! -> model -> tool.$x@$f!",
+      together: false,
+      advice: "Write down in CLAUDE.md or AGENTS.md how to run this here, so the agent does not have to guess."
+    },
+    {
+      name: "fails three times in a row",
+      policy: "no (tool! -> model){3,}",
+      together: false,
+      advice: "Open the run at the first failure. The agent is often missing one fact about your project."
+    }
+  ]
+};
+
+// src/grammar/fold.ts
+function fold(node) {
+  switch (node.t) {
+    case "step":
+      return node.body ? { ...node, body: fold(node.body) } : node;
+    case "seq": {
+      let items = node.items.map(fold);
+      for (let folded = tandem(items); folded.length < items.length; folded = tandem(items)) items = folded;
+      return sequence(items);
+    }
+    case "par":
+      return collapse(node.items.map(fold));
+    case "alt":
+      return choice(node.items.map(fold));
+    case "repeat":
+      return { ...node, node: fold(node.node) };
+    case "gap":
+      return node;
+  }
+}
+function tandem(items) {
+  const keys = items.map(print);
+  const folded = [];
+  let start2 = 0;
+  while (start2 < items.length) {
+    const [period, times] = longestRun(keys, start2);
+    folded.push(times === 1 ? items[start2] : repeat(fold(sequence(items.slice(start2, start2 + period))), times, times));
+    start2 += period * times;
+  }
+  return folded;
+}
+function longestRun(keys, start2) {
+  let best = [1, 1];
+  const rest = keys.length - start2;
+  for (let period = 1; period <= rest / 2 && best[0] * best[1] < rest; period += 1) {
+    let times = 1;
+    while ((times + 1) * period <= rest && repeats(keys, start2, start2 + times * period, period)) times += 1;
+    if (times > 1 && period * times > best[0] * best[1]) best = [period, times];
+  }
+  return best;
+}
+function repeats(keys, from, to, length) {
+  for (let k = 0; k < length; k += 1) if (keys[from + k] !== keys[to + k]) return false;
+  return true;
+}
+function collapse(branches) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const branch2 of branches) append(groups, print(branch2), branch2);
+  return parallel([...groups.values()].map((group) => group.length === 1 ? group[0] : repeat(group[0], group.length, group.length, true)));
+}
+
+// src/grammar/match.ts
+var NOTHING = [];
+var UNBOUND = "\0";
+var product = (choices) => choices.reduce((combined, options) => combined.flatMap((pools) => options.map((option) => [...pools, ...option])), [[]]);
+var asNode = (expression) => typeof expression === "string" ? parse(expression) : expression;
+var KEYS = ["name", "resource"];
+var keysOf = (step2) => KEYS.filter((key2) => isVariable(step2[key2]));
+var occurrences = (nodes) => nodes.flatMap((node) => steps(node).map(([step2]) => step2)).filter((step2) => keysOf(step2).length);
+var variables = (nodes) => [...new Set(occurrences(nodes).flatMap((step2) => keysOf(step2).map((key2) => step2[key2])))].sort();
+var loosened = (pattern) => ({
+  ...pattern,
+  negated: false,
+  body: null,
+  name: isVariable(pattern.name) ? null : pattern.name,
+  resource: isVariable(pattern.resource) ? null : pattern.resource
+});
+function domain(name, nodes, run2) {
+  const found = /* @__PURE__ */ new Set([UNBOUND]);
+  for (const pattern of occurrences(nodes)) {
+    const test = tester(loosened(pattern));
+    for (const key2 of keysOf(pattern).filter((each) => pattern[each] === name)) {
+      for (const [step2] of steps(run2)) if (step2[key2] !== null && test(step2)) found.add(step2[key2]);
+    }
+  }
+  return [...found];
+}
+function required(node) {
+  switch (node.t) {
+    case "step":
+      return [...node.negated ? [] : [node], ...node.body ? required(node.body) : []];
+    case "seq":
+    case "par":
+      return node.items.flatMap(required);
+    case "repeat":
+      return node.lo > 0 ? required(node.node) : [];
+    default:
+      return [];
+  }
+}
+function tuples(pattern, names2, run2) {
+  const test = tester(loosened(pattern));
+  const keys = keysOf(pattern).filter((key2) => names2.includes(pattern[key2]));
+  const found = /* @__PURE__ */ new Map();
+  for (const [step2] of steps(run2)) {
+    if (!test(step2)) continue;
+    const binding = /* @__PURE__ */ new Map();
+    let consistent = true;
+    for (const key2 of keys) {
+      const [name, value] = [pattern[key2], step2[key2]];
+      if (value === null || binding.has(name) && binding.get(name) !== value) consistent = false;
+      else binding.set(name, value);
+    }
+    if (consistent) found.set(JSON.stringify([...binding]), binding);
+  }
+  return [...found.values()];
+}
+var compatible = (binding, other2) => [...other2].every(([name, value]) => (binding.get(name) ?? value) === value);
+function assignments(names2, nodes, run2) {
+  return names2.reduce(
+    (found, name) => {
+      const options = domain(name, nodes, run2);
+      return found.flatMap((binding) => options.map((value) => new Map([...binding, [name, value]])));
+    },
+    [/* @__PURE__ */ new Map()]
+  );
+}
+function bindings(names2, nodes, run2) {
+  let found = [/* @__PURE__ */ new Map()];
+  for (const pattern of nodes.flatMap(required).filter((step2) => keysOf(step2).some((key2) => names2.includes(step2[key2])))) {
+    const options = tuples(pattern, names2, run2);
+    found = found.flatMap((binding) => options.filter((option) => compatible(binding, option)).map((option) => new Map([...binding, ...option])));
+  }
+  const rest = assignments(
+    names2.filter((name) => !found.some((binding) => binding.has(name))),
+    nodes,
+    run2
+  );
+  return found.flatMap((binding) => rest.map((more2) => new Map([...binding, ...more2])));
+}
+function bind(node, binding) {
+  if (!binding.size) return node;
+  switch (node.t) {
+    case "step":
+      return bindStep(node, binding);
+    case "repeat":
+      return { ...node, node: bind(node.node, binding) };
+    case "gap":
+      return node;
+    default:
+      return { ...node, items: node.items.map((item) => bind(item, binding)) };
+  }
+}
+function bindStep(node, binding) {
+  const resolve = (value) => isVariable(value) ? binding.get(value) ?? value : value;
+  return { ...node, name: resolve(node.name), resource: resolve(node.resource), body: node.body && bind(node.body, binding) };
+}
+var bound2 = (spec, run2) => bindings(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
+var assigned = (spec, run2) => assignments(variables([spec]), [spec], run2).map((binding) => bind(spec, binding));
+var joins = (node) => node.t === "seq" || (node.t === "repeat" || node.t === "alt") && children(node).some(joins);
+function find(run2, query) {
+  const ground2 = trace(run2);
+  const isQuery = joins(asNode(query));
+  const lists = [...new Matcher().sequences(ground2, 0)];
+  const reach = lists.map(({ items }) => items.map((_, start2) => start2));
+  for (const pattern of bound2(asNode(query), ground2)) {
+    const matcher = new Matcher(isQuery);
+    lists.forEach(
+      ({ items }, k) => items.forEach((_, start2) => matcher.ends(pattern, items, start2).forEach((end) => reach[k][start2] = Math.max(reach[k][start2], end)))
+    );
+  }
+  const hits = [];
+  for (const [k, { items, at }] of lists.entries()) {
+    let start2 = 0;
+    while (start2 < items.length) {
+      const end = reach[k][start2];
+      if (end === start2) {
+        start2 += 1;
+        continue;
+      }
+      const matched = sequence(items.slice(start2, end));
+      hits.push({ text: print(fold(matched)), steps: Array.from({ length: stepCount(matched) }, (_, offset2) => at[start2] + offset2) });
+      start2 = end;
+    }
+  }
+  return hits;
+}
+function deviation(run2, spec, partial) {
+  const items = run2.t === "seq" ? run2.items : [run2];
+  let longest = -1;
+  for (const each of assigned(spec, run2)) {
+    const matcher = new Matcher();
+    if (!partial && matcher.full(each, run2)) return null;
+    if (matcher.viable(each, items, 0)) {
+      if (partial) return null;
+      longest = items.length;
+      continue;
+    }
+    let [allowed, refused] = [0, items.length];
+    while (refused - allowed > 1) {
+      const middle = allowed + refused >> 1;
+      if (new Matcher().viable(each, items.slice(0, middle), 0)) allowed = middle;
+      else refused = middle;
+    }
+    longest = Math.max(longest, allowed);
+  }
+  if (longest >= items.length) return [];
+  const from = placed(items, 0)[longest][1];
+  return Array.from({ length: stepCount(items[longest]) }, (_, offset2) => from + offset2);
+}
+var Matcher = class {
+  constructor(isQuery = false) {
+    this.isQuery = isQuery;
+  }
+  ids = /* @__PURE__ */ new Map();
+  lists = /* @__PURE__ */ new WeakMap();
+  memo = /* @__PURE__ */ new Map();
+  open = /* @__PURE__ */ new Map();
+  spreading = /* @__PURE__ */ new WeakMap();
+  items(node) {
+    return remember(this.lists, node, () => node.t === "seq" ? node.items : [node]);
+  }
+  *sequences(node, base) {
+    const items = this.items(node);
+    const at = placed(items, base).map(([, start2]) => start2);
+    yield { items, at };
+    for (const [k, item] of items.entries()) {
+      if (item.t === "step" && item.body) yield* this.sequences(item.body, at[k] + 1);
+      if (item.t !== "par") continue;
+      let start2 = at[k];
+      for (const branch2 of item.items) {
+        yield* this.sequences(branch2, start2);
+        start2 += stepCount(branch2);
+      }
+    }
+  }
+  full(spec, node) {
+    const items = this.items(node);
+    return this.ends(spec, items, 0).has(items.length);
+  }
+  ends(spec, items, start2) {
+    return remember(this.memo, `${this.id(spec)}:${this.id(items)}:${start2}`, () => this.compute(spec, items, start2));
+  }
+  viable(spec, items, start2) {
+    return remember(this.open, `${this.id(spec)}:${this.id(items)}:${start2}`, () => this.prefix(spec, items, start2));
+  }
+  id(value) {
+    return remember(this.ids, value, () => this.ids.size);
+  }
+  compute(spec, items, start2) {
+    const here = start2 < items.length ? items[start2] : null;
+    switch (spec.t) {
+      case "step":
+        return new Set(here && this.touches(spec, here) ? [start2 + 1] : []);
+      case "gap":
+        return new Set(Array.from({ length: items.length - start2 + 1 }, (_, k) => start2 + k));
+      case "seq": {
+        let positions = /* @__PURE__ */ new Set([start2]);
+        for (const item of spec.items) positions = new Set([...positions].flatMap((position) => [...this.ends(item, items, position)]));
+        return positions;
+      }
+      case "alt":
+        return new Set(spec.items.flatMap((option) => [...this.ends(option, items, start2)]));
+      case "repeat":
+        return spec.parallel ? this.copies(spec, items, start2) : this.repeat(spec, items, start2);
+      case "par":
+        return this.branches(spec, items, start2);
+    }
+  }
+  prefix(spec, items, start2) {
+    if (start2 >= items.length) return true;
+    const last = start2 + 1 === items.length;
+    switch (spec.t) {
+      case "step":
+        return last && this.ends(spec, items, start2).has(start2 + 1);
+      case "gap":
+        return true;
+      case "seq": {
+        let positions = /* @__PURE__ */ new Set([start2]);
+        for (const item of spec.items) {
+          if ([...positions].some((position) => this.viable(item, items, position))) return true;
+          positions = new Set([...positions].flatMap((position) => [...this.ends(item, items, position)]));
+        }
+        return positions.has(items.length);
+      }
+      case "alt":
+        return spec.items.some((option) => this.viable(option, items, start2));
+      case "repeat":
+        return spec.parallel ? this.openCopies(spec, items, start2, last) : this.openRounds(spec, items, start2);
+      case "par":
+        return spec.items.some((item, k) => this.alone(spec.items, k) && this.viable(item, items, start2)) || last && this.spread(spec, items[start2]);
+    }
+  }
+  openRounds(spec, items, start2) {
+    const seen = /* @__PURE__ */ new Set([start2]);
+    let frontier = [start2];
+    for (let rounds = 0; frontier.length; rounds += 1) {
+      if (frontier.includes(items.length)) return true;
+      if (spec.hi !== null && rounds >= spec.hi) return false;
+      if (frontier.some((position) => this.viable(spec.node, items, position))) return true;
+      frontier = [...new Set(frontier.flatMap((position) => [...this.ends(spec.node, items, position)]))].filter((end) => !seen.has(end));
+      frontier.forEach((end) => seen.add(end));
+    }
+    return false;
+  }
+  openCopies(spec, items, start2, last) {
+    const single = spec.hi !== 0 && (spec.lo <= 1 || this.nullable(spec.node)) && this.viable(spec.node, items, start2);
+    return single || last && this.spread(spec, items[start2]);
+  }
+  repeat(spec, items, start2) {
+    const reached = new Set(spec.lo === 0 ? [start2] : []);
+    let frontier = /* @__PURE__ */ new Set([start2]);
+    const limit = spec.hi ?? items.length - start2 + spec.lo + 1;
+    for (let rounds = 1; rounds <= limit; rounds += 1) {
+      frontier = new Set([...frontier].flatMap((position) => [...this.ends(spec.node, items, position)]));
+      if (!frontier.size || rounds > spec.lo && [...frontier].every((end) => reached.has(end))) break;
+      if (rounds >= spec.lo) frontier.forEach((end) => reached.add(end));
+    }
+    return reached;
+  }
+  copies(spec, items, start2) {
+    const empty = this.nullable(spec.node);
+    const ends = new Set(spec.lo === 0 || empty ? [start2] : []);
+    if (spec.hi !== 0 && (spec.lo <= 1 || empty)) this.ends(spec.node, items, start2).forEach((end) => ends.add(end));
+    if (this.spread(spec, items[start2])) ends.add(start2 + 1);
+    return ends;
+  }
+  branches(spec, items, start2) {
+    const ends = new Set(spec.items.every((item) => this.nullable(item)) ? [start2] : []);
+    spec.items.forEach((item, k) => {
+      if (this.alone(spec.items, k)) this.ends(item, items, start2).forEach((end) => ends.add(end));
+    });
+    if (this.spread(spec, items[start2])) ends.add(start2 + 1);
+    return ends;
+  }
+  spread(spec, here) {
+    if (here?.t !== "par") return false;
+    return this.layouts(spec, here.items.length).some((pools) => this.assign(pools, here.items));
+  }
+  nullable(spec) {
+    return this.ends(spec, NOTHING, 0).has(0);
+  }
+  alone(items, k) {
+    return items.every((other2, j) => j === k || this.nullable(other2));
+  }
+  spreads(spec) {
+    return remember(this.spreading, spec, () => {
+      switch (spec.t) {
+        case "step":
+          return false;
+        case "par":
+        case "gap":
+          return true;
+        case "alt":
+          return spec.items.some((option) => this.spreads(option));
+        case "seq":
+          return spec.items.some((item, k) => this.spreads(item) && this.alone(spec.items, k));
+        case "repeat":
+          if (spec.hi === 0) return false;
+          if (spec.parallel) return spec.hi === null || spec.hi > 1 || this.spreads(spec.node);
+          return this.spreads(spec.node) && (spec.lo <= 1 || this.nullable(spec.node));
+      }
+    });
+  }
+  layouts(spec, n) {
+    const single = [[{ node: spec, lo: 1, hi: 1 }]];
+    if (!this.spreads(spec)) return single;
+    switch (spec.t) {
+      case "gap":
+        return [[{ node: spec, lo: 0, hi: null }]];
+      case "par":
+        return product(spec.items.map((item) => this.layouts(item, n)));
+      case "alt":
+        return spec.items.flatMap((option) => this.layouts(option, n));
+      case "seq":
+        return [...single, ...spec.items.flatMap((item, k) => this.alone(spec.items, k) ? this.layouts(item, n) : [])];
+      case "repeat":
+        return spec.parallel ? this.scaled(spec, n) : [...single, ...this.layouts(spec.node, n)];
+      default:
+        return single;
+    }
+  }
+  scaled(spec, n) {
+    if (!this.spreads(spec.node)) return [[{ node: spec.node, lo: spec.lo, hi: spec.hi }]];
+    const options = this.layouts(spec.node, n);
+    const least = this.nullable(spec.node) ? 0 : spec.lo;
+    const most = Math.min(spec.hi ?? n, n);
+    const found = /* @__PURE__ */ new Map();
+    let reached = /* @__PURE__ */ new Map([["", []]]);
+    for (let copies2 = 0; copies2 <= most && reached.size; copies2 += 1) {
+      if (copies2 >= least) reached.forEach((pools, key2) => found.set(key2, pools));
+      const next = /* @__PURE__ */ new Map();
+      for (const pools of reached.values()) {
+        for (const option of options) {
+          const merged = this.merge([...pools, ...option], n);
+          if (merged) next.set(this.key(merged), merged);
+        }
+      }
+      reached = next;
+    }
+    return [...found.values()];
+  }
+  merge(pools, n) {
+    const merged = /* @__PURE__ */ new Map();
+    for (const { node, lo, hi } of pools) {
+      const held = merged.get(node) ?? { node, lo: 0, hi: 0 };
+      merged.set(node, { node, lo: held.lo + lo, hi: Math.min((held.hi ?? 0) + (hi ?? n), n) });
+    }
+    const least = [...merged.values()].reduce((total, pool) => total + (this.nullable(pool.node) ? 0 : pool.lo), 0);
+    return least > n ? null : [...merged.values()];
+  }
+  key(pools) {
+    return pools.map(({ node, lo, hi }) => `${this.id(node)}:${lo}:${hi}`).sort().join(" ");
+  }
+  assign(pools, branches) {
+    const lows = pools.map((pool) => this.nullable(pool.node) ? 0 : pool.lo);
+    const highs = pools.map((pool) => Math.min(pool.hi ?? branches.length, branches.length));
+    const fits2 = branches.map((branch2) => pools.flatMap((pool, k) => this.full(pool.node, branch2) ? [k] : []));
+    const owner = branches.map(() => null);
+    const taken = pools.map(() => 0);
+    const seat = (branch2, caps, seen) => {
+      for (const pool of fits2[branch2]) {
+        if (seen.has(pool)) continue;
+        seen.add(pool);
+        if (taken[pool] < caps[pool] || owner.some((held, other2) => held === pool && seat(other2, caps, seen))) {
+          const previous = owner[branch2];
+          if (previous !== null) taken[previous] -= 1;
+          owner[branch2] = pool;
+          taken[pool] += 1;
+          return true;
+        }
+      }
+      return false;
+    };
+    branches.forEach((_, branch2) => seat(branch2, lows, /* @__PURE__ */ new Set()));
+    if (taken.some((count, k) => count < lows[k])) return false;
+    return branches.every((_, branch2) => owner[branch2] !== null || seat(branch2, highs, /* @__PURE__ */ new Set()));
+  }
+  touches(spec, node) {
+    if (node.t === "step") return this.step(spec, node);
+    if (!this.isQuery || node.t !== "par") return false;
+    const own = node.items.flatMap((branch2) => this.items(branch2)).filter((item) => item.t === "step");
+    return spec.negated ? own.every((item) => this.step(spec, item)) : own.some((item) => this.step(spec, item));
+  }
+  step(spec, node) {
+    const matched = (spec.actor === ANY || spec.actor === node.actor) && (spec.name === null || spec.name === node.name) && (spec.resource === null || spec.resource === node.resource) && (node.failed ? !spec.passed : !spec.failed) && (spec.sig === null || covers(spec.sig, node.sig)) && (spec.body === null || node.body !== null && this.full(spec.body, node.body));
+    return matched !== spec.negated;
+  }
+};
+function tester(spec) {
+  const matcher = new Matcher();
+  return (node) => matcher.step(spec, node);
+}
+var fits = (rep2, other2) => rep2.role === other2.role && (rep2.medium === null || rep2.medium === other2.medium) && (other2.many || !rep2.many);
+var subset = (wanted, given) => wanted.every((rep2) => given.some((other2) => fits(rep2, other2)));
+var covers = (spec, sig) => sig !== null && subset(spec.inputs, sig.inputs) && subset(spec.outputs, sig.outputs);
+
+// src/grammar/order.ts
+function related(run2, left, right2, order) {
+  const found = /* @__PURE__ */ new Map();
+  const first2 = (node, base) => {
+    if (node.t === "step") return right2(node) ? base : node.body ? first2(node.body, base + 1) : null;
+    if (node.t !== "seq" && node.t !== "par") return null;
+    for (const [item, at] of placed(node.items, base)) {
+      const hit = first2(item, at);
+      if (hit !== null) return hit;
+    }
+    return null;
+  };
+  const earlier = (node, base, seen) => {
+    if (node.t === "step") {
+      if (left(node)) found.set(base, seen);
+      if (node.body) earlier(node.body, base + 1, seen ?? (right2(node) ? base : null));
+      return;
+    }
+    if (node.t !== "seq" && node.t !== "par") return;
+    let carried = seen;
+    for (const [item, at] of placed(node.items, base)) {
+      earlier(item, at, node.t === "seq" ? carried : seen);
+      if (node.t === "seq") carried = carried ?? first2(item, at);
+    }
+  };
+  const later = (node, base, ahead) => {
+    if (node.t === "step") {
+      if (left(node)) found.set(base, (node.body ? first2(node.body, base + 1) : null) ?? ahead);
+      if (node.body) later(node.body, base + 1, ahead);
+      return;
+    }
+    if (node.t !== "seq" && node.t !== "par") return;
+    let carried = ahead;
+    for (const [item, at] of placed(node.items, base).reverse()) {
+      later(item, at, node.t === "seq" ? carried : ahead);
+      if (node.t === "seq") carried = first2(item, at) ?? carried;
+    }
+  };
+  const beside = (node, base, alongside) => {
+    if (node.t === "step") {
+      if (left(node)) found.set(base, alongside);
+      if (node.body) beside(node.body, base + 1, alongside);
+      return;
+    }
+    if (node.t === "seq") placed(node.items, base).forEach(([item, at]) => beside(item, at, alongside));
+    if (node.t !== "par") return;
+    const branches = placed(node.items, base);
+    const hits = branches.map(([item, at]) => first2(item, at));
+    branches.forEach(([item, at], k) => beside(item, at, alongside ?? hits.find((hit, j) => j !== k && hit !== null) ?? null));
+  };
+  const walk = { after: earlier, before: later, with: beside }[order];
+  walk(run2, 0, null);
+  return found;
+}
+
+// src/grammar/check.ts
+function check(run2, policy, { partial = false } = {}) {
+  const ground2 = trace(run2);
+  return (typeof policy === "string" ? parsePolicy(policy) : policy).flatMap((clause) => {
+    const text2 = printClause(clause);
+    return broken(ground2, clause, partial).map((positions) => ({ clause: text2, steps: positions }));
+  });
+}
+function broken(run2, clause, partial) {
+  switch (clause.t) {
+    case "design": {
+      const found = deviation(run2, clause.process, partial);
+      return found ? [found] : [];
+    }
+    case "absent":
+      return find(run2, clause.pattern).map((hit) => hit.steps);
+    case "rule":
+      if (partial && clause.every && clause.order !== "after") return [];
+      return unique(ruled(run2, clause));
+  }
+}
+function ruled(run2, clause) {
+  const own = variables([clause.left]);
+  const extra = variables([clause.right]).filter((name) => !own.includes(name));
+  const more2 = bindings(extra, [clause.right], run2);
+  return bindings(own, [clause.left], run2).flatMap((binding) => {
+    const left = tester(bindStep(clause.left, binding));
+    const rights = more2.map((each) => tester(bindStep(clause.right, new Map([...binding, ...each]))));
+    const right2 = (step2) => rights.some((test) => test(step2));
+    return [...related(run2, left, right2, clause.order)].flatMap(([position, witness]) => {
+      if (clause.every) return witness === null ? [[position]] : [];
+      return witness === null ? [] : [[position, witness].sort((a, b) => a - b)];
+    });
+  });
+}
+function unique(found) {
+  const seen = /* @__PURE__ */ new Set();
+  return found.filter((positions) => {
+    const key2 = positions.join(",");
+    return !seen.has(key2) && Boolean(seen.add(key2));
+  }).sort((a, b) => a[0] - b[0] || (a[1] ?? -1) - (b[1] ?? -1));
+}
+
+// src/text/patterns.ts
+var PATTERNS = patterns_default.problems;
+var RECOVERY = parsePolicy(patterns_default.recovery);
+function failures(run2) {
+  const all = steps(run2).map(([step2]) => step2);
+  if (!all.some((step2) => step2.failed && step2.actor === "tool")) return [];
+  const left = new Set(check(run2, RECOVERY).flatMap((violation) => violation.steps));
+  return all.flatMap((step2, position) => step2.failed && step2.actor === "tool" ? [{ step: step2, isRecovered: !left.has(position) }] : []);
+}
+function matches(run2, text2, options = {}) {
+  const policy = parsePolicy(text2);
+  const [only] = policy;
+  if (policy.length === 1 && only.t === "design") return find(run2, only.process);
+  return policy.flatMap((clause) => broken2(run2, clause, options));
+}
+function broken2(run2, clause, options = {}) {
+  if (clause.t === "absent") return find(run2, clause.pattern);
+  const all = steps(run2).map(([step2]) => step2);
+  return check(run2, [clause], options).map(({ steps: positions }) => ({
+    text: proof(
+      clause,
+      positions.map((position) => all[position])
+    ),
+    steps: positions
+  }));
+}
+function proof(clause, witnesses) {
+  if (!witnesses.length) return "ends before the design does";
+  if (clause.t === "design") return `leaves the design at ${label(witnesses[0])}`;
+  return witnesses.map(label).join(clause.t === "rule" && clause.order === "with" ? " || " : " -> ... -> ");
 }
 
 // src/standards/runs.ts
@@ -1663,12 +1813,12 @@ function shifts({ id, process, time }) {
   return found;
 }
 var isWithin = (agent, ancestor) => agent !== null && (agent === ancestor || isWithin(agent.parent, ancestor));
-function isUnaware({ agent, from }, at, other) {
-  if (other.agent === agent || at < other.from) return false;
-  return (isWithin(other.agent, agent) ? at : from) <= other.to;
+function isUnaware({ agent, from }, at, other2) {
+  if (other2.agent === agent || at < other2.from) return false;
+  return (isWithin(other2.agent, agent) ? at : from) <= other2.to;
 }
 function visits(shift, file, visitors) {
-  return shift.touches.filter(({ step: step2, at: [start2] }) => step2.resource === file && visitors.some((other) => isUnaware(shift, start2, other))).map((touch) => ({ ...touch, agent: shift.agent }));
+  return shift.touches.filter(({ step: step2, at: [start2] }) => step2.resource === file && visitors.some((other2) => isUnaware(shift, start2, other2))).map((touch) => ({ ...touch, agent: shift.agent }));
 }
 function met(visited) {
   const agents = /* @__PURE__ */ new Map();
@@ -1687,18 +1837,17 @@ function met(visited) {
 // src/text/scene.ts
 var CLOCK = 6;
 var BAR = 8;
-var WIDE = 56;
+var WIDE = 72;
 var USUAL = 0.95;
-var TOP = 4;
 var SCENES = /* @__PURE__ */ new WeakMap();
-var scene = (subject, columns, query) => remember(
+var scene = (subject, columns, query, form = "graph") => remember(
   remember(SCENES, subject, () => /* @__PURE__ */ new Map()),
-  `${columns} ${query ?? ""}`,
-  () => composed(subject, columns, query)
+  `${form} ${columns} ${query ?? ""}`,
+  () => composed(subject, columns, query, form)
 );
 var NEARBY = 36e5;
 var subjectOf = (earlier, run2, others) => earlier?.run === run2 && earlier.others.length === others.length && others.every((each, index) => each === earlier.others[index]) ? earlier : { run: run2, others };
-function composed({ run: run2, others }, columns, query) {
+function composed({ run: run2, others }, columns, query, form) {
   const process = trace(run2.process);
   const meetings = together([run2, ...others]).filter(({ runs: runs2 }) => runs2.includes(run2.id)).map(({ trace: met2 }) => ({ process: trace(met2.process), time: met2.time }));
   const meetingsOf = ({ policy }) => meetings.filter((meeting) => matches(meeting.process, policy).length);
@@ -1709,16 +1858,13 @@ function composed({ run: run2, others }, columns, query) {
   const timed = time.some(Boolean);
   const bars = timed && !shared && columns >= WIDE ? BAR : 0;
   const room = Math.max(1, timed ? columns - CLOCK - bars - 1 : columns);
-  const lines = layout(drawn, room, !shared).map((line) => clipped(line, room).map((each) => marked(each, hits)));
+  const written2 = form === "graph" && !shared ? graph(drawn, room, hits) : { heading: null, rows: layout(drawn, room, !shared) };
+  const lines = written2.rows.map((line) => clipped(line, room).map((each) => marked(each, hits)));
   return {
     summary: summary(process, run2.time),
-    strip: strip(
-      steps(drawn).map(([step2]) => step2),
-      columns,
-      hits
-    ),
+    heading: written2.heading && timed ? right(written2.heading, "time", columns) : written2.heading,
     doing: doing(process),
-    trace: timed ? (shared ? started : clocked)(lines, time, columns, bars) : lines,
+    trace: (timed ? (shared ? started : clocked)(lines, time, columns, bars) : lines).map(joined),
     patterns: PATTERNS.flatMap((pattern) => {
       const count = pattern.together ? meetingsOf(pattern).length : matches(process, pattern.policy, { partial: true }).length;
       return count ? [{ ...pattern, count }] : [];
@@ -1735,7 +1881,7 @@ function doing(process) {
   const last = process.t === "seq" ? process.items[process.items.length - 1] : process;
   if (last?.t !== "step") return children(process).length ? "working" : null;
   if (last.actor === "model") return null;
-  return last.actor === "human" ? "thinking" : label(shortened({ ...last, sig: null }));
+  return last.actor === "human" ? "thinking" : spoken(last);
 }
 function searched(process, text2) {
   try {
@@ -1772,24 +1918,19 @@ function started(lines, time, columns) {
   });
 }
 function summary(process, time) {
-  const all = steps(process).map(([step2]) => step2);
-  const failed = all.filter((step2) => step2.failed).length;
+  const failed = steps(process).filter(([step2]) => step2.failed).length;
   const recovered = failures(process).filter(({ isRecovered }) => isRecovered).length;
   const taken = elapsed(time);
-  const names = /* @__PURE__ */ new Map();
-  for (const { actor, name } of all) if (actor === "tool" && name) names.set(name, (names.get(name) ?? 0) + 1);
-  const top = [...names].sort(([, a], [, b]) => b - a).slice(0, TOP);
   return [
-    span(plural(all.length, "step")),
-    ...failed ? [span(" \xB7 ", "muted"), span(`${failed} failed`, "fail")] : [],
-    ...recovered ? [span(` \xB7 ${recovered} recovered`, "good")] : [],
+    span(plural(stepCount(process), "step"), "muted"),
     ...taken === null ? [] : [span(` \xB7 ${duration(taken)}`, "muted")],
-    ...top.map(([name, count]) => span(` \xB7 ${name} ${count}`, "muted"))
+    ...failed ? [span(" \xB7 ", "muted"), span(`${failed} failed`, "fail")] : [],
+    ...recovered ? [span(" \xB7 ", "muted"), span(`${recovered} recovered`, "good")] : []
   ];
 }
 
 // src/text/screen.ts
-var START = { shown: null, subject: null, query: null, top: "tail" };
+var START = { shown: null, subject: null, query: null, form: "graph", top: "tail" };
 var LIVE = 5e3;
 var AWAY = 6e5;
 var WAITING = [
@@ -1824,9 +1965,9 @@ function topOf(top, marked2, room, end) {
   if (typeof top === "number") return Math.min(top, end);
   return top === "match" && marked2.length ? centered(marked2[marked2.length - 1], room, end) : end;
 }
-function draw({ shown: shown2, subject, query, top: wanted }, { columns, rows }, now) {
-  const found = subject ? scene(subject, columns, query) : null;
-  const above = shown2 && found ? [header(shown2, found.doing, now), found.summary, found.strip, []] : [];
+function draw({ shown: shown2, subject, query, form, top: wanted }, { columns, rows }, now) {
+  const found = subject ? scene(subject, columns, query, form) : null;
+  const above = shown2 && found ? [header(shown2, found.doing, now), found.summary, [], ...found.heading ? [found.heading] : []] : [];
   const patterns = found ? patternLines(found, query) : [];
   const search = found ? searchLine(found) : [];
   const room = Math.max(1, rows - above.length - patterns.length - search.length);
@@ -1837,6 +1978,8 @@ function draw({ shown: shown2, subject, query, top: wanted }, { columns, rows },
 }
 var scrolled = (view, line, { end }) => ({ ...view, top: line >= end ? "tail" : Math.max(0, line) });
 var searched2 = (view, query) => ({ ...view, query, top: query ? "match" : "tail" });
+var other = ({ form }) => form === "graph" ? "grammar" : "graph";
+var switched = (view) => ({ ...view, form: other(view), top: view.query ? "match" : "tail" });
 function toggled(view, index, { scene: found }) {
   const pattern = found?.patterns[index];
   return pattern ? searched2(view, pattern.policy === view.query ? null : pattern.policy) : view;
@@ -2020,13 +2163,13 @@ function outcome2(block) {
   if (isObject(bedrock)) return [text(bedrock.toolUseId), bedrock.status === "error"];
   return null;
 }
-function user(message, transcript, at, spoken = true) {
+function user(message, transcript, at, spoken2 = true) {
   const all = blocks(message);
   const outcomes = all.map(outcome2).filter((each) => each !== null);
   for (const [id, erred] of outcomes) transcript.result(id, erred, at);
   const content = message.content;
   const said = typeof content === "string" || outcomes.length < all.length;
-  if (spoken && said && !injected(content, all)) transcript.human(at);
+  if (spoken2 && said && !injected(content, all)) transcript.human(at);
 }
 function injected(content, all) {
   const texts = typeof content === "string" ? [content] : all.map((block) => text(block.text) ?? "");
@@ -2061,12 +2204,12 @@ var Tail = class {
     return true;
   }
   take(bytes) {
-    const joined = new Uint8Array(this.rest.length + bytes.length);
-    joined.set(this.rest);
-    joined.set(bytes, this.rest.length);
-    const end = joined.lastIndexOf(NEWLINE) + 1;
-    this.rest = joined.slice(end);
-    for (const line of new TextDecoder().decode(joined.subarray(0, end)).split("\n")) this.lines.push(...records(line));
+    const joined2 = new Uint8Array(this.rest.length + bytes.length);
+    joined2.set(this.rest);
+    joined2.set(bytes, this.rest.length);
+    const end = joined2.lastIndexOf(NEWLINE) + 1;
+    this.rest = joined2.slice(end);
+    for (const line of new TextDecoder().decode(joined2.subarray(0, end)).split("\n")) this.lines.push(...records(line));
   }
 };
 var Session = class {
@@ -2108,14 +2251,14 @@ function follow(files, path) {
   let turns2 = 0;
   const discover = async () => {
     for (const name of await files.list(folder)) {
-      const other = `${folder}/${name}`;
-      if (!name.endsWith(".jsonl") || other === path || others.has(other)) continue;
-      if (own.modified - (await files.stat(other)).mtimeMs < NEARBY) others.set(other, new Session(files, other));
+      const other2 = `${folder}/${name}`;
+      if (!name.endsWith(".jsonl") || other2 === path || others.has(other2)) continue;
+      if (own.modified - (await files.stat(other2)).mtimeMs < NEARBY) others.set(other2, new Session(files, other2));
     }
   };
   const nearby = async () => {
     if (turns2++ % RESCAN === 0) await discover().catch(() => void 0);
-    for (const [other, session2] of others) await session2.advance().catch(() => others.delete(other));
+    for (const [other2, session2] of others) await session2.advance().catch(() => others.delete(other2));
     return [...others.values()].flatMap(({ run: run2 }) => run2 ?? []);
   };
   return async () => {
@@ -2130,7 +2273,7 @@ function follow(files, path) {
 var PANE = "agentwatch";
 var SEAT = { columns: 64, rows: 24 };
 var REFRESH = 1e3;
-var FIELD = 1;
+var CONTROLS = 2;
 var STYLES = {
   plain: {},
   strong: { bold: true },
@@ -2139,6 +2282,9 @@ var STYLES = {
   good: { color: "success" },
   model: { color: "magenta" },
   tool: { color: "cyan" },
+  look: { color: "cyan" },
+  change: { color: "magenta" },
+  run: { color: "blue" },
   agent: { color: "yellow" },
   human: { color: "blue" },
   code: {},
@@ -2196,6 +2342,7 @@ function pane($, event, drawn) {
       )
     ),
     drawn.search.map(row),
+    h(Button, { key: "form", hotkey: "g", plain: true, onPress: () => change($, switched(state2.view)) }, `show the ${other(state2.view)}`),
     h(Input, {
       key: "query",
       label: "find ",
@@ -2209,7 +2356,7 @@ function register(on) {
   on("session.start", async ($, event, next) => {
     await $.command.register({
       name: "agentwatch",
-      description: "Watch this session as a trace in a pane, or find a pattern in it",
+      description: "See what this session looked at, changed and ran, or find a pattern in it",
       argumentHint: "[pattern]",
       immediate: true
     });
@@ -2233,7 +2380,7 @@ function register(on) {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, event) => {
     start($);
     const { bodyColumns: columns, scroll } = event.props;
-    state2.drawn = draw(state2.view, { columns, rows: scroll.bodyRows - FIELD }, await $.clock.now());
+    state2.drawn = draw(state2.view, { columns, rows: scroll.bodyRows - CONTROLS }, await $.clock.now());
     return pane($, event, state2.drawn);
   });
 }

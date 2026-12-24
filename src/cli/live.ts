@@ -23,7 +23,7 @@ const opened = (view: View, isListing: boolean): Terminal => ({ view, draft: nul
 export async function live(options: Options): Promise<number> {
   if (options.sources.length > 1) throw new Error("live follows one file or folder");
   const [find, follow] = [finder(options.sources), follower(options)];
-  const view = searched(START, policyOf(options) ?? null);
+  const view: View = { ...searched(START, policyOf(options) ?? null), form: options.grammar ? "grammar" : "graph" };
   if (isInteractive()) return watch(find, follow, process.stdin, process.stdout, opened(view, false));
   const found = find();
   const followed = await newest(found, follow);

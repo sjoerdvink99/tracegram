@@ -1,0 +1,9 @@
+{
+  "tools": {
+    "aside": ["todo", "taskcreate", "taskupdate", "tasklist", "taskget", "toolsearch"],
+    "run": ["task", "skill", "ask", "plan", "bash", "shell", "powershell", "pwsh", "terminal", "exec", "execute", "run", "python", "ipython"],
+    "change": ["edit", "write", "multiedit", "patch", "create", "update", "insert", "replace", "delete", "remove", "rename", "move"],
+    "look": ["read", "grep", "glob", "ls", "list", "get", "search", "fetch", "find", "view", "open", "query", "browse", "retrieve"]
+  },
+  "looks": ["cat", "cd", "du", "fd", "find", "grep", "head", "jq", "less", "ls", "pwd", "rg", "stat", "tail", "tree", "wc", "which", "Get-ChildItem", "Get-Content", "Select-String", "git blame", "git diff", "git log", "git show", "git status"]
+}

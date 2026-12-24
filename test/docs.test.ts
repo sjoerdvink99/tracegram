@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ParseError, parsePolicy } from "../src/grammar/parse";
 import { read } from "../src/standards/read";
 import type { TracedRun } from "../src/standards/runs";
+import { agents } from "../src/text/agents";
 import { PATTERNS } from "../src/text/patterns";
 import { START, searched, transcript, type View } from "../src/text/screen";
 import { stats, summarized } from "../src/text/stats";
@@ -19,6 +20,12 @@ const queries = PAGES.flatMap((page) =>
   [...file(page).matchAll(/(?:find|--policy|--together|\/agentwatch) (?:'([^'\n]+)'|"([^"\n]+)")/g)].map(([, single, double]) => single ?? double),
 );
 const sessions = read(file("docs/assets/sessions.jsonl"));
+const NOW = 1_000_000;
+const session = (id: string): TracedRun => {
+  const found = sessions.find((run) => run.id === id);
+  if (!found) throw new Error(`no session ${id}`);
+  return found;
+};
 const viewed = (run: TracedRun, others: TracedRun[] = []): View => ({
   ...START,
   subject: { run, others },
@@ -43,8 +50,20 @@ describe("documentation", () => {
 
 describe("the pictures", () => {
   it("show a real session live", async () => {
-    const run = sessions.find(({ id }) => id === "0ca72c0c") ?? sessions[0];
-    await expect(picture(transcript(viewed(run), COLUMNS, 0))).toMatchFileSnapshot(path("docs/assets/live.svg"));
+    await expect(picture(transcript(viewed(session("c84c0ad3")), COLUMNS, 0))).toMatchFileSnapshot(path("docs/assets/live.svg"));
+  });
+
+  it("show a real session in the grammar", async () => {
+    const view: View = { ...viewed(session("0ca72c0c")), form: "grammar" };
+    await expect(picture(transcript(view, COLUMNS, 0))).toMatchFileSnapshot(path("docs/assets/grammar.svg"));
+  });
+
+  it("show real sessions as if they ran at once", async () => {
+    const found = ["4222016d", "39082932", "a20a4070", "07b57159", "c84c0ad3", "0ca72c0c"].map((id, index) => ({
+      shown: { project: "website", name: id, modified: NOW - index * 4_000, position: 1, total: 1 },
+      subject: { run: session(id), others: [] },
+    }));
+    await expect(picture(agents(found, COLUMNS, NOW))).toMatchFileSnapshot(path("docs/assets/agents.svg"));
   });
 
   it("show the counts of real sessions", async () => {

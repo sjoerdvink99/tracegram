@@ -2,7 +2,7 @@
 import { version } from "../../package.json";
 import { parsed, type Options } from "./options";
 
-const USAGE = `agentwatch: see what your agents do, live, in a grammar
+const USAGE = `agentwatch: see what your agents do, live
 
   agentwatch                        follow the newest Claude Code or Codex session of this folder
   agentwatch live <session>         open one session, or a file or folder of traces
@@ -17,6 +17,7 @@ const USAGE = `agentwatch: see what your agents do, live, in a grammar
 
   --policy <policy>   a policy, or a file that holds one; check and guard have built-in patterns
   --since <when>      keep runs since a date such as 2026-12-01, or a span such as 7d or 12h
+  --grammar           write a session as an expression instead of drawing it
   --count             have find rank what it found
   --together          search what agents did to the same files at the same time
   --json              print stats, find or check as JSON

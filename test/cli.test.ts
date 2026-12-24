@@ -146,7 +146,8 @@ describe("cli", () => {
     const stats = call(["stats"], undefined, join(project, "deep"));
     expect(stats.stdout).toMatch(/^3 runs · \d+ steps/);
     expect(stats.stdout).toMatch(/tool\.Bash .* 1 +100\.0% +3\.0s/);
-    const live = call([], undefined, project);
+    expect(call([], undefined, project).stdout).toMatch(/❯ 1 +Bash ✗/);
+    const live = call(["--grammar"], undefined, project);
     expect(live.stdout).toMatch(/^project · two · (idle|●)/);
     expect(live.stdout).toContain("human\n-> model -> tool.Bash!");
     expect(live.stdout).not.toContain("\u001b[");

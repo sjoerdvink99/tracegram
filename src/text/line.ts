@@ -1,6 +1,6 @@
 import type { Actor } from "../grammar/ast";
 
-export type Tone = Actor | "plain" | "strong" | "muted" | "fail" | "good";
+export type Tone = Actor | "look" | "change" | "run" | "plain" | "strong" | "muted" | "fail" | "good";
 export type Span = { text: string; tone: Tone; steps?: number[]; marked?: boolean };
 export type Line = Span[];
 
@@ -13,6 +13,16 @@ export const plain = (line: Line): string =>
     .map(({ text }) => text)
     .join("")
     .trimEnd();
+
+export function joined(line: Line): Line {
+  const found: Span[] = [];
+  for (const { text, tone, marked } of line) {
+    const last = found.at(-1);
+    if (last?.tone === tone && Boolean(last.marked) === Boolean(marked)) last.text += text;
+    else found.push({ text, tone, ...(marked ? { marked } : {}) });
+  }
+  return found;
+}
 
 export function clipped(line: Line, columns: number): Line {
   let room = columns;

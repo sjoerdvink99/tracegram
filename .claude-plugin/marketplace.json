@@ -6,7 +6,7 @@
     {
       "name": "agentwatch",
       "source": "./plugin",
-      "description": "Watch your session live as a trace in a grammar, beside the chat, and find patterns in it."
+      "description": "Watch your session live beside the chat: what it looked at, changed and ran, what failed and what then worked."
     }
   ]
 }

@@ -18,7 +18,7 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[?\\d;]*[A-Za-z]`, "g");
 const shown = { project: "app", name: "session", modified: 0, position: 1, total: 1 };
 const size = { columns: 64, rows: 14 };
 const start: Terminal = {
-  view: { ...START, shown, subject: { run: { id: "r", process: process30, time: [] }, others: [] } },
+  view: { ...START, form: "grammar", shown, subject: { run: { id: "r", process: process30, time: [] }, others: [] } },
   draft: null,
   isHelping: false,
   list: null,
@@ -36,7 +36,7 @@ const text = (terminal: Terminal) => frame(terminal, size, 0).lines.map(plain);
 describe("keys", () => {
   it("fills the terminal exactly and names its keys", () => {
     for (const rows of [3, 12, 60]) expect(frame(start, { columns: 64, rows }, 0).lines).toHaveLength(rows);
-    expect(text(start).at(-1)).toBe("↑↓ scroll · ←→ session · / search · a agents · ? help · q quit");
+    expect(text(start).at(-1)).toBe("←→ session · g graph · / search · a agents · ? help · q quit");
     expect(text(start).every((line) => line.length <= 64)).toBe(true);
   });
 
@@ -69,6 +69,12 @@ describe("keys", () => {
     expect(after(start, "?", "?").terminal.isHelping).toBe(false);
     expect(after(start, "?", { name: "escape" }).terminal.isHelping).toBe(false);
     for (const [query] of EXAMPLES) expect(() => parsePolicy(query)).not.toThrow();
+  });
+
+  it("switches between the graph and the grammar", () => {
+    const { terminal } = after(start, "g");
+    expect(text(terminal).join("\n")).toMatch(/│ +t3 ✗, t0, t1, \+27/);
+    expect(after(terminal, "g").terminal.view.form).toBe("grammar");
   });
 
   it("quits, switches sessions and ignores the rest", () => {
@@ -118,12 +124,12 @@ describe("watch", () => {
     const done = open();
     await vi.waitFor(() => expect(screen()).toContain("· new ·"));
     save("new.jsonl", "human -> model -> tool.grown", 3);
-    await vi.waitFor(() => expect(screen()).toContain("tool.grown"), 3000);
+    await vi.waitFor(() => expect(screen()).toContain("grown"), 3000);
     input.write("\u001b[D");
-    await vi.waitFor(() => expect(screen()).toContain("tool.old"), 3000);
+    await vi.waitFor(() => expect(screen()).toContain("old"), 3000);
     input.write("\u001b[D");
     input.write("\u001b[C");
-    await vi.waitFor(() => expect(screen()).toContain("tool.grown"), 3000);
+    await vi.waitFor(() => expect(screen()).toContain("grown"), 3000);
     input.write("q");
     expect(await done).toBe(0);
     expect(written.at(-1)).toBe("\u001b[?25h\u001b[?1049l");
@@ -140,9 +146,9 @@ describe("watch", () => {
     save("a.jsonl", "human -> tool.first", 1);
     save("b.jsonl", "human -> tool.second", 2);
     const again = open();
-    await vi.waitFor(() => expect(screen()).toContain("tool.second"));
+    await vi.waitFor(() => expect(screen()).toContain("second"));
     renameSync(at("b.jsonl"), at("b.gone"));
-    await vi.waitFor(() => expect(screen()).toContain("tool.first"), 3000);
+    await vi.waitFor(() => expect(screen()).toContain("first"), 3000);
     input.write("q");
     expect(await again).toBe(0);
   });
@@ -152,9 +158,9 @@ describe("watch", () => {
     save("work.jsonl", "human -> tool.working", 2);
     writeFileSync(at("empty.jsonl"), "");
     const done = open();
-    await vi.waitFor(() => expect(screen()).toContain("tool.working"));
+    await vi.waitFor(() => expect(screen()).toContain("working"));
     input.write("\u001b[D");
-    await vi.waitFor(() => expect(screen()).toContain("tool.older"), 3000);
+    await vi.waitFor(() => expect(screen()).toContain("older"), 3000);
     input.write("q");
     expect(await done).toBe(0);
   });

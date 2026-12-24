@@ -15,13 +15,13 @@ Without a source, each command reads the Claude Code and Codex sessions of the c
 npx -y agentwatch@latest stats --since 7d
 npx -y agentwatch@latest find 'tool! -> model -> _' --count logs/
 npx -y agentwatch@latest check logs/ --policy 'no tool.Write after tool.WebFetch'
-npx -y agentwatch@latest live 7f3c2a10
+npx -y agentwatch@latest live 7f3c2a10 --grammar
 ```
 
 - `stats` says what agents do, what fails and how often they recovered, and which patterns to improve, with the runs that show them.
 - `find` prints every match of a query with its run and time. It exits with 1 when there is none. `--count` ranks the matches instead.
 - `check` prints each clause of a policy with the runs that break it. It exits with 1 when a run breaks one, which is a finding and not an error.
-- `live` prints one session, by the start of its id, as one expression with times.
+- `live --grammar` prints one session, by the start of its id, as one expression with times. Without `--grammar` it draws a graph for people.
 - `--together` makes `find` and `check` search agents that worked on the same files at the same time, written `agent.a{ … } || agent.b{ … }`.
 - `--json` makes `stats`, `find` and `check` print JSON.
 
@@ -49,6 +49,6 @@ Names and files that are not identifiers are quoted, as in `tool."web-search"`. 
 
 ## 3. Report back
 
-For what to improve, start from `What fails` in `stats`. Open one of the runs with `live`, see what came before the failure and what made it work, and propose a line for CLAUDE.md or AGENTS.md that saves the agent the detour.
+For what to improve, start from `What fails` in `stats`. Open one of the runs with `live --grammar`, see what came before the failure and what made it work, and propose a line for CLAUDE.md or AGENTS.md that saves the agent the detour.
 
 Answer the question first. Give the numbers you read and what they count, quote the expressions you found with their run, and include the command so the user can run it again. The user sees their own session live with `/agentwatch`, or with `npx agentwatch` in a terminal.

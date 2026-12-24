@@ -1,7 +1,7 @@
 import { agents, type Agent } from "../text/agents";
 import { HELP } from "../text/help";
 import { clipped, span, type Line } from "../text/line";
-import { draw, following, scrolled, searched, toggled, type Drawn, type Size, type View } from "../text/screen";
+import { draw, following, other, scrolled, searched, switched, toggled, type Drawn, type Size, type View } from "../text/screen";
 
 export type Key = { name?: string; sequence?: string; ctrl?: boolean };
 type Action = "quit" | "newer" | "older" | "list" | "open";
@@ -14,9 +14,9 @@ const FOOTER = 2;
 const HELPED = "/ search · a agents · ? help · q quit";
 const LISTED = "↑↓ choose · enter open · esc back · q quit";
 
-function keys({ query }: View, { patterns }: Drawn): string {
+function keys(view: View, { patterns }: Drawn): string {
   const shown = patterns.length ? `${patterns.length > 1 ? `1-${patterns.length}` : "1"} show · ` : "";
-  return `${query ? "n next · esc back" : "↑↓ scroll · ←→ session"} · ${shown}${HELPED}`;
+  return `${view.query ? "n next · esc back" : "←→ session"} · g ${other(view)} · ${shown}${HELPED}`;
 }
 
 export function frame({ view, draft, isHelping, list }: Terminal, { columns, rows }: Size, now: number): Framed {
@@ -88,6 +88,8 @@ export function press(terminal: Terminal, key: Key, drawn: Drawn): Pressed {
       return { ...on({ ...view, top: "tail" }), action: "newer" };
     case "escape":
       return on(searched(view, null));
+    case "g":
+      return on(switched(view));
     case "n":
       return on(following(view, drawn));
   }
